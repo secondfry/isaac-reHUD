@@ -153,7 +153,8 @@ g.mapi.flags, g.mapi.flagShown = 0, False
 g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')
 g.mapi.large = False
 # The list moves only when its box at the vanilla anchor overlaps the map.
-g.mapi.x = 485; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, narrow map right of the list: anchor unchanged'); g.mapi.x = None
+g.mapi.x = 485; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, narrow map right of the list: anchor unchanged')
+g.MinimapAPI.GlobalScaleX = -1; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, Mirror dimension: rooms drawn leftward overlap the list, list moves'); g.MinimapAPI.GlobalScaleX = 1; g.mapi.x = None
 g.mapi.shift = -100; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, short map above the list: anchor unchanged'); g.mapi.shift = 0
 # The topmost drawn pixel (sprite top or floor name top) sits MAP_GAP below the stub map (bottom 114) at either sprite scale.
 g.mapi.mode, g.mapi.large = 1, False

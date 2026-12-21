@@ -89,8 +89,9 @@ function Layout.drawnMinimapBox()
 		for _, room in ipairs(level) do
 			if room.RenderOffset and room:GetDisplayFlags() > 0 then
 				local grid = api:GetRoomShapeGridSize(room.Shape)
-				left = math.min(left or math.huge, room.RenderOffset.X)
-				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
+				local x, farX = room.RenderOffset.X, room.RenderOffset.X + (api.GlobalScaleX or 1) * grid.X * roomSize.X -- mirrored rooms extend left (sprite X scale, main.lua:1961, 2473)
+				left = math.min(left or math.huge, x, farX)
+				right = math.max(right or -math.huge, x, farX)
 				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
 			end
 		end
