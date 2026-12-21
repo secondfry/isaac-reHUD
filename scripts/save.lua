@@ -1,19 +1,25 @@
 -- Mod save file: { config = {...}, items = { ids }, floor = { names }, owner = { character keys }, temporary = { booleans, 0 for unknown }, roster = { { key, number, group, swapped, left, innate = { { type, ids } }, type, partner, esauJr, summoned, twin } } };
 -- earlier versions wrote neither owner nor roster, older saves have no innate, saves before 2.8 no temporary, type, partner, esauJr or summoned, and saves before twin letters no twin.
 local json = require("json")
+local offsets = include("scripts.offsets")
 
 local Save = {}
 
 -- Match the MCM entries; other values break layout maths or menu labels.
-local MAX = { columns = 8, position = 2 }
+local LIMITS = { columns = { 1, 8 }, position = { 1, 2 } }
+for key, axis in pairs(offsets.AXIS) do
+	local most = offsets.RANGE[axis] * offsets.STEP
+	LIMITS[key] = { -most, most }
+end
 
 -- The save file is untrusted: unknown keys, wrong types and out-of-range numbers keep the default.
 local function mergeConfig(config, saved)
 	if type(saved) ~= "table" then return end
 	for key, value in pairs(saved) do
 		local valid = type(value) == type(config[key])
-		if valid and MAX[key] then
-			valid = math.type(value) == "integer" and value >= 1 and value <= MAX[key]
+		local limit = LIMITS[key]
+		if valid and limit then
+			valid = math.type(value) == "integer" and value >= limit[1] and value <= limit[2]
 		end
 		if valid then config[key] = value end
 	end

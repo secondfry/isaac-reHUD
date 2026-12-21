@@ -50,3 +50,12 @@ row('Position: ').OnChange(1); config.columns = 1; config.showFloor = False
 full = lua.table_from([lua.table_from({'id': 1, 'type': 1, 'floor': 'B1', 'number': 0}) for _ in range(40)])
 def items(): g.drawn = lua.table_from([]); Render.draw(config, full, 1, 0); return [d[3] for d in g.drawn.values() if d[1] == 'item']
 config.itemsY = 100; ys = items(); assert ys and max(ys) + 8 * config.spriteScale <= 270, ys; ok('item limit keeps a moved list on screen')
+config.itemsY = 0; n = len(items()); config.itemsY = -100; assert len(items()) == n, (len(items()), n); ok('a negative offset does not add items drawn off screen')
+config.itemsY = 0
+lua.execute('package.loaded.json = { decode = function(t) return t end }')  # Save.read only decodes; hand it the table
+Save = lua.execute('return include("scripts.save")')
+saved = lua.execute('return function(c) return { HasData = function() return true end, LoadData = function() return { config = c } end } end')
+Save.read(saved(lua.table_from({'timerX': 500, 'timerY': -300, 'itemsX': 1.5, 'itemsY': 9999})), config)
+assert (config.timerX, config.timerY, config.itemsX, config.itemsY) == (500, -300, 0, 0); ok('save: offsets within the menu range load, a fraction or out-of-range value keeps 0')
+Save.read(saved(lua.table_from({'timerX': 501, 'timerY': -301, 'itemsX': -500, 'itemsY': 300})), config)
+assert (config.timerX, config.timerY, config.itemsX, config.itemsY) == (500, -300, -500, 300); ok('save: just past the limits rejected, the limits themselves accepted')

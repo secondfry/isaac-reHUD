@@ -5,9 +5,7 @@ local MOD_NAME, CATEGORY = "ReHUD", "General"
 local STEPS = { 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 0.9, 1 } -- size, text size and transparency
 local POSITIONS = { "default", "bottom", "Custom" } -- the item list's presets; the last entry shows while an offset is set
 local TIMER_POSITIONS = { "top", "Custom" }
--- Offset rows move by OFFSET_STEP pixels; the range spans a whole 480x270 screen from either edge in at most 50 presses.
-local OFFSET_STEP = 10
-local OFFSET_RANGE = { X = 50, Y = 30 }
+local offsets = include("scripts.offsets")
 
 local registered = false
 local menu -- Impure sets both MCM and ModConfigMenu; Pure only ModConfigMenu
@@ -42,16 +40,11 @@ end
 
 -- Preset row over a pair of offsets: shows "Custom" while either is set; picking a preset zeroes both and calls `apply`.
 local function addPreset(config, label, presets, prefix, current, apply)
+	local function isCustom() return config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 end
 	addNumber({
-		CurrentSetting = function()
-			if config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 then return #presets end
-			return current()
-		end,
+		CurrentSetting = function() return isCustom() and #presets or current() end,
 		Maximum = #presets,
-		Display = function()
-			local custom = config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0
-			return label .. presets[custom and #presets or current()]
-		end,
+		Display = function() return label .. presets[isCustom() and #presets or current()] end,
 		OnChange = function(index)
 			if index == #presets then return end
 			config[prefix .. "X"], config[prefix .. "Y"] = 0, 0
@@ -60,14 +53,14 @@ local function addPreset(config, label, presets, prefix, current, apply)
 	})
 end
 
-local function addOffset(config, key, label, axis)
-	local range = OFFSET_RANGE[axis]
+local function addOffset(config, key, label)
+	local range = offsets.RANGE[offsets.AXIS[key]]
 	addNumber({
 		Minimum = -range,
-		CurrentSetting = function() return config[key] // OFFSET_STEP end,
+		CurrentSetting = function() return config[key] // offsets.STEP end,
 		Maximum = range,
 		Display = function() return label .. config[key] end,
-		OnChange = function(steps) config[key] = steps * OFFSET_STEP end,
+		OnChange = function(steps) config[key] = steps * offsets.STEP end,
 	})
 end
 
@@ -92,8 +85,8 @@ function Mcm.register(config)
 	addStep(config, "spriteScale", "Size: ")
 	addBoolean(config, "showTimer", "Show game timer: ")
 	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return 1 end, function() end)
-	addOffset(config, "timerX", "Timer X: ", "X")
-	addOffset(config, "timerY", "Timer Y: ", "Y")
+	addOffset(config, "timerX", "Timer X: ")
+	addOffset(config, "timerY", "Timer Y: ")
 	addBoolean(config, "showItems", "Show items: ")
 	addBoolean(config, "showFloor", "Show floorname: ")
 	addStep(config, "textScale", "Text Size: ")
@@ -101,8 +94,8 @@ function Mcm.register(config)
 		config.position = position
 		config.columns = position == 1 and 4 or 1
 	end)
-	addOffset(config, "itemsX", "Items X: ", "X")
-	addOffset(config, "itemsY", "Items Y: ", "Y")
+	addOffset(config, "itemsX", "Items X: ")
+	addOffset(config, "itemsY", "Items Y: ")
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,

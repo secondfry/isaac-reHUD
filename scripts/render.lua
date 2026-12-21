@@ -61,10 +61,10 @@ local function floorNameLayout(config, size, slot)
 end
 
 local function maxDisplay(config, screen, hudPad, size)
-	-- An offset along the fill direction takes room from (or gives room to) the far end.
+	-- A positive offset along the fill direction takes room from the far end; a negative one gives none (those items would start off screen).
 	local fillable = config.position == 1
-		and screen.Y - 2 * hudPad.Y - MAP_PADDING - CARD_PADDING_TOP - config.itemsY
-		or screen.X - 2 * hudPad.X - TRINKET_PADDING - CARD_PADDING_LEFT - config.itemsX
+		and screen.Y - 2 * hudPad.Y - MAP_PADDING - CARD_PADDING_TOP - math.max(0, config.itemsY)
+		or screen.X - 2 * hudPad.X - TRINKET_PADDING - CARD_PADDING_LEFT - math.max(0, config.itemsX)
 	return math.max(0, math.floor(fillable / size * config.columns))
 end
 
