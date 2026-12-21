@@ -20,9 +20,33 @@ function Layout.anchor(config, screen, hudPad)
 	if config.position == Layout.CUSTOM then return Vector(config.itemsX, config.itemsY) end
 	if config.position == 1 then
 		local mapBottom = config.minimapOffset and Layout.minimapBottom()
-		return Vector(screen.X - hudPad.X, mapBottom and mapBottom + Layout.MAP_GAP or Layout.MAP_PADDING + hudPad.Y)
+		return Vector(screen.X - hudPad.X, mapBottom and mapBottom + Layout.MAP_GAP + Layout.extentAbove(config) or Layout.MAP_PADDING + hudPad.Y)
 	end
 	return Vector(Layout.TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
+end
+
+Layout.ITEM_TOP_LEFT = Vector(-16, -24) -- item sprite's top-left corner from its render position, at sprite scale 1
+
+-- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
+function Layout.floorNameLayout(config, size, slot)
+	local direction = Layout.FLOWS[config.flow].direction
+	if direction.X == 0 then
+		-- Growing up, the label goes under its first line, between it and the line before.
+		local y = direction.Y > 0 and -size / 2 - 2 or 2 - size / 4
+		return Vector(-size / 2, y), direction * (size / 2)
+	end
+	-- Lines side by side: the label goes above its first column, at the edge facing the previous column (the caller right-aligns it growing left).
+	local step = slot == 0 and Vector(0, 0) or direction * (size / 2)
+	return Vector(step.X + direction.X * (2 - size / 2), -size), step
+end
+
+-- How far the item list reaches above its anchor: the first sprite's top or its floor name, whichever is higher.
+function Layout.extentAbove(config)
+	local size = 32 * config.spriteScale
+	local sprite = -Layout.ITEM_TOP_LEFT.Y * config.spriteScale
+	if not config.showFloor then return sprite end
+	local label, step = Layout.floorNameLayout(config, size, 0)
+	return math.max(sprite - step.Y, -label.Y) -- the label pushes the first sprite along the flow by step
 end
 
 Layout.HELD_MAP_FADE = 0.5 -- item list alpha factor while MinimapAPI's large map is held open
@@ -35,8 +59,15 @@ end
 
 Layout.FLAG_HEIGHT = 8 -- shortcut: level flag icons assumed as tall as a room cell (main.lua:202 roomPixelSize.Y); measure the sprite if the list overlaps them
 
--- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
+-- Bottom edge of MinimapAPI's normal map: while the map key is held its rooms' RenderOffset hold the large map (main.lua:1926-1936), so the last normal bottom stays.
 function Layout.minimapBottom()
+	if Layout.minimapHeld() then return Layout.normalBottom end
+	Layout.normalBottom = Layout.drawnMinimapBottom()
+	return Layout.normalBottom
+end
+
+-- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
+function Layout.drawnMinimapBottom()
 	local api = MinimapAPI
 	if not (api and api.GetConfig and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
 	local level = api:GetLevel()

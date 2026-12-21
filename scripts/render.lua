@@ -15,9 +15,8 @@ fontFloorNameIntl:Load("font/cjk/lanapixel.fnt")
 
 local CARD_PADDING_LEFT = 120
 local CARD_PADDING_TOP = 30
--- ShopIdle draws the 32x32 item frame with pivot (16, 32) at (0, 8), so it spans (-16, -24) to (16, 8) around the render position.
+-- ShopIdle draws the 32x32 item frame with pivot (16, 32) at (0, 8), so it spans (-16, -24) (layout.ITEM_TOP_LEFT) to (16, 8) around the render position.
 local ITEM_BOTTOM_RIGHT = Vector(16, 8)
-local ITEM_TOP_LEFT = Vector(-16, -24)
 
 -- Which config flag shows each item type; types not listed are never shown.
 local TYPE_FILTER = {
@@ -44,19 +43,6 @@ local function slotPosition(config, screen, hudPad, size, slot)
 	local direction = layout.FLOWS[config.flow].direction
 	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
 	return layout.anchor(config, screen, hudPad) + across + direction * (size * line)
-end
-
--- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
-local function floorNameLayout(config, size, slot)
-	local direction = layout.FLOWS[config.flow].direction
-	if direction.X == 0 then
-		-- Growing up, the label goes under its first line, between it and the line before.
-		local y = direction.Y > 0 and -size / 2 - 2 or 2 - size / 4
-		return Vector(-size / 2, y), direction * (size / 2)
-	end
-	-- Lines side by side: the label goes above its first column, at the edge facing the previous column (the caller right-aligns it growing left).
-	local step = slot == 0 and Vector(0, 0) or direction * (size / 2)
-	return Vector(step.X + direction.X * (2 - size / 2), -size), step
 end
 
 -- Room from the anchor to the screen edge the list grows toward, keeping the card and pill margins at the bottom and right.
@@ -125,7 +111,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 		if config.showFloor and entry.floor ~= lastFloor then
 			slot = math.ceil(slot / columns) * columns
 			if slot >= limit then return end
-			local offset, step = floorNameLayout(config, size, slot)
+			local offset, step = layout.floorNameLayout(config, size, slot)
 			local pos = slotPosition(config, screen, hudPad, size, slot) + padding + offset
 			local font = entry.floor:find("[\128-\255]") and fontFloorNameIntl or fontFloorName
 			if layout.FLOWS[config.flow].direction.X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
@@ -142,7 +128,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 		sprite:Render(pos)
 		if entry.temporary then drawClock(pos, color, scale) end
 		if badges then
-			local corner = pos + ITEM_TOP_LEFT * scale.X
+			local corner = pos + layout.ITEM_TOP_LEFT * scale.X
 			fontFloorName:DrawStringScaled(tostring(entry.number + 1) .. (entry.letter or ""), corner.X, corner.Y, scale.X, scale.Y, textColor, 0, false)
 		end
 		slot = slot + 1
