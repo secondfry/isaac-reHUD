@@ -19,8 +19,9 @@ function Layout.hudPad() return Vector(20, 12) * Options.HUDOffset end -- how fa
 function Layout.anchor(config, screen, hudPad)
 	if config.position == Layout.CUSTOM then return Vector(config.itemsX, config.itemsY) end
 	if config.position == 1 then
-		local mapBottom = config.minimapOffset and Layout.minimapBottom()
-		return Vector(screen.X - hudPad.X, mapBottom and mapBottom + Layout.MAP_GAP + Layout.extentAbove(config) or Layout.MAP_PADDING + hudPad.Y)
+		local x, y = screen.X - hudPad.X, Layout.MAP_PADDING + hudPad.Y
+		local mapBottom = config.minimapOffset and Layout.minimapBottomOver(config, x, y)
+		return Vector(x, mapBottom and mapBottom + Layout.MAP_GAP + Layout.extentAbove(config) or y)
 	end
 	return Vector(Layout.TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
 end
@@ -49,52 +50,53 @@ function Layout.extentAbove(config)
 	return math.max(sprite - step.Y, -label.Y) -- the label pushes the first sprite along the flow by step
 end
 
-Layout.HELD_MAP_FADE = 0.5 -- item list alpha factor while MinimapAPI's large map is held open
-
--- Whether MinimapAPI shows its large map only because the map key is held (main.lua:504-505).
-function Layout.minimapHeld()
-	local api = MinimapAPI
-	return api and api.IsLarge and api.GetConfig and api:IsLarge() and api:GetConfig("DisplayMode") ~= 3 or false
-end
-
 Layout.FLAG_HEIGHT = 8 -- shortcut: level flag icons assumed as tall as a room cell (main.lua:202 roomPixelSize.Y); measure the sprite if the list overlaps them
 
--- Bottom edge of MinimapAPI's normal map: while the map key is held its rooms' RenderOffset hold the large map (main.lua:1926-1936), so the last normal bottom stays.
-function Layout.minimapBottom()
-	if Layout.minimapHeld() then return Layout.normalBottom end
-	Layout.normalBottom = Layout.drawnMinimapBottom()
-	return Layout.normalBottom
+-- Bottom of MinimapAPI's map when it overlaps the item list's box at the anchor (x, y), else nil: the list moves only out of the map's way.
+-- shortcut: the box is the first line (columns x size wide, from the floor name or sprite top down); widen it if later lines reach the map.
+function Layout.minimapBottomOver(config, x, y)
+	local left, right, bottom = Layout.drawnMinimapBox()
+	if not bottom then return nil end
+	local listLeft = x - config.columns * 32 * config.spriteScale
+	if bottom <= y - Layout.extentAbove(config) or left >= x or right <= listLeft then return nil end
+	return bottom
 end
 
--- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
-function Layout.drawnMinimapBottom()
+-- Left, right and bottom edges of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
+function Layout.drawnMinimapBox()
 	local api = MinimapAPI
 	if not (api and api.GetConfig and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
 	local level = api:GetLevel()
 	if not level then return nil end -- no map this frame (main.lua:2426)
 	local mode = api:GetConfig("DisplayMode")
-	local large = mode == 3 -- always large; the large map shown while the map key is held is not followed (user decision)
-	if mode == 4 then return nil end -- hidden
-	local top, positionY = api:GetScreenTopRight().Y, api:GetConfig("PositionY")
-	local bottom, flagsY
-	if mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bottom bar at main.lua:2068, 2077
+	local large = api.IsLarge and api:IsLarge() -- held map key or DisplayMode 3 (main.lua:504-505); followed either way (user decision)
+	if not large and mode == 4 then return nil end -- hidden
+	local screenTopRight, positionY = api:GetScreenTopRight(), api:GetConfig("PositionY")
+	local top = screenTopRight.Y
+	local left, right, bottom, flagsY
+	if not large and mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bars at main.lua:2066-2077
+		right = screenTopRight.X - api:GetConfig("PositionX")
+		left = right - api:GetConfig("MapFrameWidth")
 		bottom = top + positionY - 2 + api:GetConfig("MapFrameHeight")
 		flagsY = top + api:GetConfig("MapFrameHeight") + positionY + 8 -- main.lua:2452-2453
 	else
 		if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- unbounded draws only a question mark (main.lua:1909-1911)
-		local roomHeight = large and 15 or 7 -- its largeRoomSize.Y / roomSize.Y (main.lua:201, 207)
+		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
+		local roomHeight = roomSize.Y
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do
 			if room.RenderOffset and room:IsVisible() then
 				local grid = api:GetRoomShapeGridSize(room.Shape)
+				left = math.min(left or math.huge, room.RenderOffset.X)
+				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
 				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomHeight)
 				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomHeight) -- its own formula, grid X included (main.lua:2475-2477)
 			end
 		end
 		flagsY = flagsMaxY + roomHeight / 2 + 2 -- main.lua:2485-2486
 	end
-	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then return math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
-	return bottom
+	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then bottom = math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
+	return left, right, bottom
 end
 
 -- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).

@@ -19,17 +19,23 @@ local function indexOf(list, value)
 end
 
 -- `invert` is for "disable", which the menu shows as "Show HUD". `info` is the optional help text.
-local function addBoolean(config, key, label, invert, info)
+-- `inactive` optionally returns why the option has no effect now: the row then reads "Off (why)" and ignores presses, keeping the saved value.
+local function addBoolean(config, key, label, invert, info, inactive)
 	menu.AddSetting(MOD_NAME, tab, {
 		Type = menu.OptionType.BOOLEAN,
 		Info = info,
 		CurrentSetting = function() return config[key] end,
 		Display = function()
+			local why = inactive and inactive()
+			if why then return label .. "Off (" .. why .. ")" end
 			local on = config[key]
 			if invert then on = not on end
 			return label .. (on and "True" or "False")
 		end,
-		OnChange = function(value) config[key] = value end,
+		OnChange = function(value)
+			if inactive and inactive() then return end
+			config[key] = value
+		end,
 	})
 end
 
@@ -132,7 +138,8 @@ function Mcm.register(config)
 	})
 	addAnchor(config, "X", "Items X: ")
 	addAnchor(config, "Y", "Items Y: ")
-	addBoolean(config, "minimapOffset", "Offset position by Minimap API bounds: ")
+	addBoolean(config, "minimapOffset", "Offset position by Minimap API bounds: ", false, nil,
+		function() return config.position == layout.CUSTOM and "Custom" or nil end)
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,

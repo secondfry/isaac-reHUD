@@ -102,9 +102,9 @@ x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X 
 # MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
 lua.execute(r'''
 mapi = { mode = 1, large = false }
-local room = function(y, h, seen) return { RenderOffset = Vector(400, y + (mapi.shift or 0)), Shape = h, IsVisible = function() return seen end } end
+local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), Shape = h, IsVisible = function() return seen end } end
 MinimapAPI = { GlobalScaleX = 1,
-  GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionY = 2, MapFrameHeight = 48 })[k] end,
+  GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
   IsLarge = function() return mapi.large end,
   GetScreenTopRight = function() return Vector(480, 0) end,
   GetLevel = function() return { room(10, 1, true), room(100, 2, true), room(500, 1, false) } end,
@@ -124,7 +124,7 @@ config.minimapOffset = False; off = draw()
 assert anchorRows() == ('Items X: 480', 'Items Y: 80'); ok('MinimapAPI, option off: anchor unchanged')
 config.minimapOffset = True
 Layout = lua.execute('return include("scripts.layout")'); E = Layout.extentAbove(config)  # the list's reach above its anchor: sprite top or floor name
-for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 48)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 - 2 + frame 48
+for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 90)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 - 2 + frame 90
     g.mapi.mode, g.mapi.large = mode, large
     assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4 + E)), (mode, anchorRows())
     assert draw()[1:] == [(k, x, y + bottom + 4 + E - 80) for k, x, y in off[1:]], mode
@@ -133,28 +133,20 @@ for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 48)):  #
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
 g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: unbounded map, anchor unchanged'); g.mapi.lost = False
-g.mapi.lost, g.mapi.mode = True, 2; assert anchorRows()[1] == 'Items Y: %d' % (52 + E); ok('MinimapAPI, Curse of the Lost: bounded frame still drawn, list below it')
-g.mapi.flags, g.mapi.flagShown = 2, True; assert anchorRows()[1] == 'Items Y: %d' % (70 + E); ok('MinimapAPI, Curse of the Lost: bounded bottom flags still drawn, list below them')
+g.mapi.lost, g.mapi.mode = True, 2; assert anchorRows()[1] == 'Items Y: %d' % (94 + E); ok('MinimapAPI, Curse of the Lost: bounded frame still drawn, list below it')
+g.mapi.flags, g.mapi.flagShown = 2, True; assert anchorRows()[1] == 'Items Y: %d' % (112 + E); ok('MinimapAPI, Curse of the Lost: bounded bottom flags still drawn, list below them')
 g.mapi.lost, g.mapi.mode, g.mapi.flags, g.mapi.flagShown = False, 1, 0, False
 g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, bottom flags but none shown: below the map')
 g.mapi.flagShown = True
-for mode, y in ((1, 100 + 2 + 7 + 7 / 2 + 2 + 8 + 4), (2, 0 + 48 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its flag formula uses grid X 1; bounded: frame 48, PositionY 2, +8 then flag height 8
+for mode, y in ((1, 100 + 2 + 7 + 7 / 2 + 2 + 8 + 4), (2, 0 + 90 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its flag formula uses grid X 1; bounded: frame 90, PositionY 2, +8 then flag height 8
     g.mapi.mode = mode; assert anchorRows()[1] == 'Items Y: %d' % (y + E), (mode, anchorRows()); ok('MinimapAPI mode %d, bottom flags shown: list starts below them' % mode)
 g.mapi.flags, g.mapi.flagShown = 0, False
-# Held map key (IsLarge in a small mode): the anchor stays on the normal map and items draw at HELD_MAP_FADE alpha; DisplayMode 3 is large, not held.
-lua.execute("MinimapAPI.IsLarge = function() return mapi.large or mapi.mode == 3 end; alphas = {}; Color = function(_, _, _, a) alphas[#alphas + 1] = a; return {} end")
-def alpha(): g.alphas = lua.table_from([]); draw(); return g.alphas[1]
-g.mapi.mode, g.mapi.large = 1, False; anchorRows()  # a normal frame first, as every frame computes it
-g.mapi.large = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, map key held: anchor stays below the normal map')
-g.mapi.shift = 300; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, map key held: rooms moved to the large map, anchor stays'); g.mapi.shift = 0
-assert alpha() == config.transparency * 0.5; ok('MinimapAPI, map key held: items at half alpha')
-g.mapi.large = False; assert alpha() == config.transparency; ok('MinimapAPI, map key released: items at full alpha')
-g.mapi.mode = 3; assert alpha() == config.transparency and anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI DisplayMode 3: large, not held')
-# A short tap: held for a few frames in mode 1 (list stays, fades), then released into mode 3 by NextMapDisplayMode (main.lua:1829-1830): the list follows the huge map, unfaded.
-g.mapi.mode, g.mapi.large = 1, False; anchorRows()
-g.mapi.large = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E) and alpha() == config.transparency * 0.5; ok('MinimapAPI tap, key down: list stays and fades')
-g.mapi.large, g.mapi.mode = False, 3; assert anchorRows()[1] == 'Items Y: %d' % (134 + E) and alpha() == config.transparency; ok('MinimapAPI tap, released into the huge map: list follows it, unfaded')
-g.mapi.mode = 1; lua.execute('Color = KColor')
+# Held map key (IsLarge in a small mode) moves the list below the large map, like a tapped-on DisplayMode 3 (user decision: just move the list).
+g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')
+g.mapi.large = False
+# The list moves only when its box at the vanilla anchor overlaps the map.
+g.mapi.x = 485; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, narrow map right of the list: anchor unchanged'); g.mapi.x = None
+g.mapi.shift = -100; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, short map above the list: anchor unchanged'); g.mapi.shift = 0
 # The topmost drawn pixel (sprite top or floor name top) sits MAP_GAP below the stub map (bottom 114) at either sprite scale.
 g.mapi.mode, g.mapi.large = 1, False
 scale0 = config.spriteScale
@@ -167,6 +159,9 @@ g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] =
 g.mapi.mode = 1
 row('Items preset: ').OnChange(2); assert draw() == draw(Before); ok('MinimapAPI, Bottom left: drawn as 5e74163')
 row('Items preset: ').OnChange(3); config.itemsX, config.itemsY = 240, 130; assert anchorRows() == ('Items X: 240', 'Items Y: 130'); ok('MinimapAPI, Custom: its own pixels')
+opt = row('Offset position by Minimap API bounds: '); assert opt.Display() == 'Offset position by Minimap API bounds: Off (Custom)'
+opt.OnChange(False); assert config.minimapOffset == True and anchorRows() == ('Items X: 240', 'Items Y: 130'); ok('MinimapAPI, Custom: offset row reads Off (Custom), pressing it changes nothing')
+row('Items preset: ').OnChange(1); assert opt.Display() == 'Offset position by Minimap API bounds: True'; ok('MinimapAPI, back to a preset: the saved offset option returns')
 lua.execute('MinimapAPI = nil'); row('Items preset: ').OnChange(1); row('Flow: ').OnChange(3)  # back to the state before this block
 
 # Tabs: every row lands in its group.
