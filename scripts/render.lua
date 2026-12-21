@@ -40,10 +40,18 @@ end
 -- By flow (layout.FLOWS): the direction each new line goes.
 local FLOW_DIRECTION = { Vector(0, 1), Vector(0, -1), Vector(1, 0), Vector(-1, 0) }
 
--- Where line 0 starts, before offsets: under the minimap (position 1) or along the bottom (position 2).
-local function anchor(config, screen, hudPad)
-	if config.position == 1 then return Vector(screen.X - hudPad.X, MAP_PADDING + hudPad.Y) end
-	return Vector(TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
+-- Where lines may go along the flow axis: under the minimap to the cards (vertical) or from the trinkets to the pills (horizontal).
+local function span(direction, screen, hudPad)
+	if direction.X == 0 then return MAP_PADDING + hudPad.Y, screen.Y - hudPad.Y - CARD_PADDING_TOP end
+	return TRINKET_PADDING + hudPad.X, screen.X - hudPad.X - CARD_PADDING_LEFT
+end
+
+-- The flow, not the position preset, places the list so every flow stays on screen: vertical flows hug the right edge, horizontal ones the bottom, and a reversed flow starts at the far end of the same span.
+local function anchor(direction, screen, hudPad, size)
+	local from, to = span(direction, screen, hudPad)
+	local along = direction.X + direction.Y > 0 and from or to - size
+	if direction.X == 0 then return Vector(screen.X - hudPad.X, along) end
+	return Vector(along, screen.Y - hudPad.Y)
 end
 
 -- Slots fill "lines" of `columns` cells across the flow, ending at the anchor; each line goes one size further in the flow direction.
@@ -53,7 +61,7 @@ local function slotPosition(config, screen, hudPad, size, slot)
 	local firstCell = size / 2 - size * columns + size * cell
 	local direction = FLOW_DIRECTION[config.flow]
 	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
-	return anchor(config, screen, hudPad) + across + direction * (size * line) + Vector(config.itemsX, config.itemsY)
+	return anchor(direction, screen, hudPad, size) + across + direction * (size * line) + Vector(config.itemsX, config.itemsY)
 end
 
 -- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
@@ -64,24 +72,17 @@ local function floorNameLayout(config, size, slot)
 		local y = direction.Y > 0 and -size / 2 - 2 or 2 - size / 4
 		return Vector(-size / 2, y), direction * (size / 2)
 	end
-	-- Lines side by side: the label goes above its first column, at the column's left edge.
+	-- Lines side by side: the label goes above its first column, at the edge facing the previous column (the caller right-aligns it growing left).
 	local step = slot == 0 and Vector(0, 0) or direction * (size / 2)
-	return Vector(step.X + 2 - size / 2, -size), step
+	return Vector(step.X + direction.X * (2 - size / 2), -size), step
 end
 
--- Room from the anchor to the screen edge the list grows toward. An offset toward that edge takes room; one away from it gives none (those items would start off screen).
--- shortcut: the top and left edges keep only the HUD offset as margin, unlike the card and pill margins at the bottom and right; add one if a vanilla element turns out to overlap.
-local function room(config, screen, hudPad)
-	local start = anchor(config, screen, hudPad)
-	local x, y, flow = config.itemsX, config.itemsY, config.flow
-	if flow == 1 then return screen.Y - hudPad.Y - CARD_PADDING_TOP - start.Y - math.max(0, y) end
-	if flow == 2 then return start.Y + math.min(0, y) - hudPad.Y end
-	if flow == 3 then return screen.X - hudPad.X - CARD_PADDING_LEFT - start.X - math.max(0, x) end
-	return start.X + math.min(0, x) - hudPad.X
-end
-
+-- The span's length; an offset toward the flow's far end takes room, one away from it gives none (those items would start off screen).
 local function maxDisplay(config, screen, hudPad, size)
-	return math.max(0, math.floor(room(config, screen, hudPad) / size * config.columns))
+	local direction = FLOW_DIRECTION[config.flow]
+	local from, to = span(direction, screen, hudPad)
+	local room = to - from - math.max(0, config.itemsX * direction.X + config.itemsY * direction.Y)
+	return math.max(0, math.floor(room / size * config.columns))
 end
 
 local function spriteFor(id)
@@ -138,6 +139,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			local offset, step = floorNameLayout(config, size, slot)
 			local pos = slotPosition(config, screen, hudPad, size, slot) + padding + offset
 			local font = entry.floor:find("[\128-\255]") and fontFloorNameIntl or fontFloorName
+			if FLOW_DIRECTION[config.flow].X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
 			font:DrawStringScaledUTF8(entry.floor, pos.X, pos.Y, config.textScale, config.textScale, textColor, 0, false)
 			lastFloor = entry.floor
 			padding = padding + step

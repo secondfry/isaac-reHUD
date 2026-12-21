@@ -41,16 +41,16 @@ end
 
 local function moved(config, prefix) return config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 end
 
--- Preset row: shows "Custom" (the last entry) while `isCustom`; picking a preset zeroes the element's offsets and calls `apply`.
+-- Preset row: shows "Custom" (the last entry) while `isCustom`; picking a preset zeroes the element's offsets and calls `apply`; `current` and `apply` are optional for a single preset.
 local function addPreset(config, label, presets, prefix, isCustom, current, apply)
 	addNumber({
-		CurrentSetting = function() return isCustom() and #presets or current() end,
+		CurrentSetting = function() return isCustom() and #presets or (current and current() or 1) end,
 		Maximum = #presets,
-		Display = function() return label .. presets[isCustom() and #presets or current()] end,
+		Display = function() return label .. presets[isCustom() and #presets or (current and current() or 1)] end,
 		OnChange = function(index)
 			if index == #presets then return end
 			config[prefix .. "X"], config[prefix .. "Y"] = 0, 0
-			apply(index)
+			if apply then apply(index) end
 		end,
 	})
 end
@@ -89,7 +89,7 @@ function Mcm.register(config)
 
 	tab = "Timer"
 	addBoolean(config, "showTimer", "Show game timer: ")
-	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return moved(config, "timer") end, function() return 1 end, function() end)
+	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return moved(config, "timer") end)
 	addOffset(config, "timerX", "Timer X: ")
 	addOffset(config, "timerY", "Timer Y: ")
 

@@ -9,7 +9,7 @@ local Save = {}
 local LIMITS = { columns = { 1, 8 }, position = { 1, 2 }, flow = { 1, #layout.FLOWS } }
 for key, axis in pairs(layout.AXIS) do
 	local most = layout.RANGE[axis] * layout.STEP
-	LIMITS[key] = { -most, most }
+	LIMITS[key] = { -most, most, layout.STEP }
 end
 
 -- The save file is untrusted: unknown keys, wrong types and out-of-range numbers keep the default.
@@ -19,12 +19,12 @@ local function mergeConfig(config, saved)
 		local valid = type(value) == type(config[key])
 		local limit = LIMITS[key]
 		if valid and limit then
-			valid = math.type(value) == "integer" and value >= limit[1] and value <= limit[2]
+			valid = math.type(value) == "integer" and value >= limit[1] and value <= limit[2] and value % (limit[3] or 1) == 0
 		end
 		if valid then config[key] = value end
 	end
-	-- Saves before flow keep the look of their position.
-	if saved.flow == nil then config.flow = layout.PRESET_FLOW[config.position] end
+	-- Saves before flow, or with a rejected one, keep the look of their position.
+	if saved.flow ~= config.flow then config.flow = layout.PRESET_FLOW[config.position] end
 end
 
 function Save.write(mod, config, ids, floors, owners, rows, temporaries)

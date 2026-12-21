@@ -7,9 +7,10 @@ local V = {}
 V.__index = V
 V.__add = function(a, b) return Vector(a.X + b.X, a.Y + b.Y) end
 V.__mul = function(a, k) return Vector(a.X * k, a.Y * k) end
+V.__sub = function(a, b) return Vector(a.X - b.X, a.Y - b.Y) end
 Vector = function(x, y) return setmetatable({ X = x, Y = y }, V) end
 drawn = {}
-Font = function() return { Load = function() end, GetStringWidth = function() return 40 end,
+Font = function() return { Load = function() end, GetStringWidth = function() return 40 end, GetStringWidthUTF8 = function() return 40 end,
   DrawStringScaled = function(_, s, x, y) drawn[#drawn + 1] = { "text", x, y } end,
   DrawStringScaledUTF8 = function(_, s, x, y) drawn[#drawn + 1] = { "floor", x, y } end } end
 Sprite = function() return { Load = function() end, Play = function() end, ReplaceSpritesheet = function() end,
@@ -57,6 +58,7 @@ Save = lua.execute('return include("scripts.save")')
 saved = lua.execute('return function(c) return { HasData = function() return true end, LoadData = function() return { config = c } end } end')
 Save.read(saved(lua.table_from({'timerX': 500, 'timerY': -300, 'itemsX': 1.5, 'itemsY': 9999})), config)
 assert (config.timerX, config.timerY, config.itemsX, config.itemsY) == (500, -300, 0, 0); ok('save: offsets within the menu range load, a fraction or out-of-range value keeps 0')
+Save.read(saved(lua.table_from({'timerX': 15})), config); assert config.timerX == 500; ok('save: an offset off the step keeps the current value')
 Save.read(saved(lua.table_from({'timerX': 501, 'timerY': -301, 'itemsX': -500, 'itemsY': 300})), config)
 assert (config.timerX, config.timerY, config.itemsX, config.itemsY) == (500, -300, -500, 300); ok('save: just past the limits rejected, the limits themselves accepted')
 
@@ -69,9 +71,9 @@ assert {r.Display().split(':')[0]: r.tab for r in g.rows.values()} == {label: ta
 config.showFloor = False; config.columns = 1; size = 32 * config.spriteScale
 step = {1: (0, size), 2: (0, -size), 3: (size, 0), 4: (-size, 0)}
 def positions(): g.drawn = lua.table_from([]); Render.draw(config, full, 1, 0); return [(d[2], d[3]) for d in g.drawn.values() if d[1] == 'item']
-for pos, flows in ((1, (1, 2)), (2, (3, 4))):  # flows across the start's own line: down/up from the minimap, right/left from the bottom
+for pos in (1, 2):
     row('Position: ').OnChange(pos); config.columns = 1
-    for flow in flows:
+    for flow in (1, 2, 3, 4):
         row('Flow: ').OnChange(flow); ps = positions()
         assert len(ps) > 2 and all((b[0] - a[0], b[1] - a[1]) == step[flow] for a, b in zip(ps, ps[1:])), (pos, flow, ps[:3])
         # ShopIdle spans (-16, -24) to (16, 8) at scale 1
@@ -87,8 +89,21 @@ for flow in (1, 2, 3, 4):
         (_, lx, ly), (_, ix, iy) = label, item
         if flow == 1: assert ly < iy - 0.75 * size, (flow, label, item)
         if flow == 2: assert ly > iy + 0.25 * size, (flow, label, item)
-        if flow >= 3: assert ly < iy - 0.75 * size and lx == ix - size / 2 + 2, (flow, label, item)
+        if flow == 3: assert ly < iy - 0.75 * size and lx == ix - size / 2 + 2, (flow, label, item)  # starts at the column's left edge
+        if flow == 4: assert ly < iy - 0.75 * size and lx + 40 * config.textScale == ix + size / 2 - 2, (flow, label, item)  # ends at its right edge
     ok('flow %d: floor label before its first line' % flow)
+
+# Zero offsets: every position/flow pair keeps every item and floor label on screen (labels 40 wide in the stub, about 8 tall).
+config.columns = 2
+for pos in (1, 2):
+    for flow in (1, 2, 3, 4):
+        row('Position: ').OnChange(pos); row('Flow: ').OnChange(flow); config.columns = 2
+        g.drawn = lua.table_from([]); Render.draw(config, full, 1, 0); d = [tuple(x.values()) for x in g.drawn.values()]
+        its = [(x, y) for k, x, y in d if k == 'item']; labels = [(x, y) for k, x, y in d if k == 'floor']
+        assert len(its) > 4 and labels, (pos, flow)
+        assert all(0 <= x - size / 2 and x + size / 2 <= 480 and 0 <= y - 0.75 * size and y + 0.25 * size <= 270 for x, y in its), (pos, flow, its)
+        assert all(0 <= x and x + 40 * config.textScale <= 480 and 0 <= y and y + 8 <= 270 for x, y in labels), (pos, flow, labels)
+        ok('position %d, flow %d: items and floor label on screen' % (pos, flow))
 
 row('Position: ').OnChange(1); row('Flow: ').OnChange(2)
 assert row('Position: ').Display() == 'Position: Custom' and row('Columns: ').Display().startswith('Columns'); ok('a hand-picked flow shows Custom')
@@ -96,5 +111,5 @@ row('Flow: ').OnChange(3); assert row('Rows: ').Display().startswith('Rows'); ok
 row('Position: ').OnChange(1); assert config.flow == 1 and row('Position: ').Display() == 'Position: default'; ok('a preset restores its flow')
 
 Save.read(saved(lua.table_from({'position': 2})), config); assert config.flow == 3; ok('save before flow: bottom keeps growing right')
-Save.read(saved(lua.table_from({'position': 2, 'flow': 5})), config); assert config.flow == 3; ok('save: flow out of range keeps the default')
+config.flow = 1; Save.read(saved(lua.table_from({'position': 2, 'flow': 5})), config); assert config.flow == 3; ok('save: flow out of range keeps the default')
 Save.read(saved(lua.table_from({'position': 2, 'flow': 2})), config); assert config.flow == 2; ok('save: flow loads')

@@ -4,7 +4,7 @@ return {
 	spriteScale = 0.5,
 	textScale = 0.5,
 	columns = 4,
-	position = 1, -- 1: under the minimap, 2: along the bottom
+	position = 1, -- preset: 1 under the minimap, 2 along the bottom; the flow decides where the list is drawn
 	flow = 1, -- index into layout.FLOWS
 	transparency = 0.5,
 	showPassive = true,
