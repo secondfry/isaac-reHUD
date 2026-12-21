@@ -34,6 +34,7 @@ function mkplayer(real, mod, variant, ghost, seed)
     GetData = function(self) local id = self.ent or self.seed; dataOf[id] = dataOf[id] or {}; return dataOf[id] end, -- one table per entity: ent, else the seed
     IsCoopGhost = function() return ghost end }
 end
+Vector = function(x, y) return { X = x, Y = y } end -- layout.lua builds Vectors on load; render tests define the full one
 ''')
 src = (repo/'scripts'/'tracker.lua').read_text(encoding='utf-8')
 # include re-runs the file, so every fresh tracker gets a fresh roster
