@@ -41,7 +41,6 @@ function Layout.minimapBottom()
 	if not (api and api.GetConfig and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
 	local level = api:GetLevel()
 	if not level then return nil end -- no map this frame (main.lua:2426)
-	if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- only a question mark (main.lua:1909-1911)
 	local mode = api:GetConfig("DisplayMode")
 	local large = mode == 3 -- always large; the large map shown while the map key is held is not followed (user decision)
 	if mode == 4 then return nil end -- hidden
@@ -51,6 +50,7 @@ function Layout.minimapBottom()
 		bottom = top + positionY - 2 + api:GetConfig("MapFrameHeight")
 		flagsY = top + api:GetConfig("MapFrameHeight") + positionY + 8 -- main.lua:2452-2453
 	else
+		if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- unbounded draws only a question mark (main.lua:1909-1911)
 		local roomHeight = large and 15 or 7 -- its largeRoomSize.Y / roomSize.Y (main.lua:201, 207)
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do

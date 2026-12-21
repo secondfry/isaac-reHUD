@@ -131,7 +131,10 @@ for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 48)):  #
 # Minimap API edge cases: no level, Curse of the Lost, level flags below the map.
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
-g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: anchor unchanged'); g.mapi.lost = False
+g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: unbounded map, anchor unchanged'); g.mapi.lost = False
+g.mapi.lost, g.mapi.mode = True, 2; assert anchorRows()[1] == 'Items Y: 52'; ok('MinimapAPI, Curse of the Lost: bounded frame still drawn, list below it')
+g.mapi.flags, g.mapi.flagShown = 2, True; assert anchorRows()[1] == 'Items Y: 70'; ok('MinimapAPI, Curse of the Lost: bounded bottom flags still drawn, list below them')
+g.mapi.lost, g.mapi.mode, g.mapi.flags, g.mapi.flagShown = False, 1, 0, False
 g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: 118'; ok('MinimapAPI, bottom flags but none shown: below the map')
 g.mapi.flagShown = True
 for mode, y in ((1, 100 + 2 + 7 + 7 / 2 + 2 + 8 + 4), (2, 0 + 48 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its flag formula uses grid X 1; bounded: frame 48, PositionY 2, +8 then flag height 8
