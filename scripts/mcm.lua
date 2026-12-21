@@ -3,7 +3,7 @@ local Mcm = {}
 
 local MOD_NAME = "ReHUD"
 local STEPS = { 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 0.9, 1 } -- size, text size and transparency
-local PRESETS = { "Top right", "Bottom left", "Custom" } -- by config.position
+local ITEM_PRESETS = { "Top right", "Bottom left", "Custom" } -- by config.position
 local TIMER_POSITIONS = { "top", "Custom" }
 local layout = include("scripts.layout")
 
@@ -101,23 +101,20 @@ function Mcm.register(config)
 	addNumber({
 		CurrentSetting = function() return timerMoved(config) and 2 or 1 end,
 		Maximum = #TIMER_POSITIONS,
-		Display = function() return "Timer position: " .. TIMER_POSITIONS[timerMoved(config) and 2 or 1] end,
+		Display = function() return "Timer preset: " .. TIMER_POSITIONS[timerMoved(config) and 2 or 1] end,
 		OnChange = function(index)
 			if index == 1 then config.timerX, config.timerY = 0, 0 end
 		end,
 	})
-	addOffset(config, "timerX", "Timer X: ")
-	addOffset(config, "timerY", "Timer Y: ")
+	addOffset(config, "timerX", "Timer X offset: ")
+	addOffset(config, "timerY", "Timer Y offset: ")
 
 	tab = "Items"
-	addStep(config, "spriteScale", "Size: ")
 	addBoolean(config, "showItems", "Show items: ")
-	addBoolean(config, "showFloor", "Show floorname: ")
-	addStep(config, "textScale", "Text Size: ")
 	addNumber({
 		CurrentSetting = function() return config.position end,
-		Maximum = #PRESETS,
-		Display = function() return "Preset: " .. PRESETS[config.position] end,
+		Maximum = #ITEM_PRESETS,
+		Display = function() return "Items preset: " .. ITEM_PRESETS[config.position] end,
 		OnChange = function(position)
 			if position == layout.CUSTOM then return customize(config) end
 			config.position = position
@@ -140,6 +137,10 @@ function Mcm.register(config)
 		OnChange = function(columns) config.columns = columns end,
 	})
 	menu.AddSpace(MOD_NAME, tab)
+	addStep(config, "spriteScale", "Size: ")
+	addStep(config, "textScale", "Text Size: ")
+	menu.AddSpace(MOD_NAME, tab)
+	addBoolean(config, "showFloor", "Show floorname: ")
 	addBoolean(config, "showPassive", "Show passive items: ")
 	addBoolean(config, "showFamiliar", "Show familiar items: ")
 	addBoolean(config, "showActive", "Show active items: ")

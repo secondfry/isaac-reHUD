@@ -20,7 +20,7 @@ Options = { HUDOffset = 0 }
 Isaac.GetScreenWidth = function() return 480 end; Isaac.GetScreenHeight = function() return 270 end
 local g = Game; Game = function() local t = g(); t.IsPaused = function() return false end; t.TimeCounter = 0; return t end
 rows = {}
-MCM = { OptionType = { BOOLEAN = 4, NUMBER = 3 }, AddSetting = function(_, tab, s) s.tab = tab; rows[#rows + 1] = s end, AddSpace = function() end }
+MCM = { OptionType = { BOOLEAN = 4, NUMBER = 3 }, AddSetting = function(_, tab, s) s.tab = tab; rows[#rows + 1] = s end, AddSpace = function(_, tab) rows[#rows + 1] = { tab = tab, Display = function() return "--" end } end }
 ''')
 Render = lua.execute('return include("scripts.render")')
 import subprocess  # the renderer before offsets existed, as the reference for "today's positions"
@@ -44,28 +44,28 @@ live = {1: lambda pad: (480 - 20 * pad, 80 + 12 * pad), 2: lambda pad: (70 + 20 
 for pos, name in ((1, 'Top right'), (2, 'Bottom left')):
     for pad in (0, 1):
         g.Options.HUDOffset = pad
-        row('Preset: ').OnChange(pos); base = draw()
-        assert row('Preset: ').Display() == 'Preset: ' + name
+        row('Items preset: ').OnChange(pos); base = draw()
+        assert row('Items preset: ').Display() == 'Items preset: ' + name
         assert base == draw(Before) and len(base) == 5, base
         x, y = live[pos](pad); assert anchorRows() == ('Items X: %d' % x, 'Items Y: %d' % y), anchorRows()
         ok('preset %s, HUD offset %d: drawn as 5e74163, X/Y show the live anchor' % (name, pad))
     g.Options.HUDOffset = 0; base = draw()
     # Timer: offsets shift it; its preset row shows Custom and resets.
-    row('Timer X: ').OnChange(1); row('Timer Y: ').OnChange(4)
-    assert draw()[0] == ('text', base[0][1] + 10, base[0][2] + 40) and row('Timer position: ').Display() == 'Timer position: Custom'; ok('timer offsets shift it and show Custom')
-    row('Timer position: ').OnChange(1); assert (config.timerX, config.timerY) == (0, 0) and draw() == base; ok('timer preset zeroes its offsets')
+    row('Timer X offset: ').OnChange(1); row('Timer Y offset: ').OnChange(4)
+    assert draw()[0] == ('text', base[0][1] + 10, base[0][2] + 40) and row('Timer preset: ').Display() == 'Timer preset: Custom'; ok('timer offsets shift it and show Custom')
+    row('Timer preset: ').OnChange(1); assert (config.timerX, config.timerY) == (0, 0) and draw() == base; ok('timer preset zeroes its offsets')
     # Manual X: Custom, holding the absolute anchor one step over.
     x, y = live[pos](0)
     row('Items X: ').OnChange(x // 10 - 1)
-    assert row('Preset: ').Display() == 'Preset: Custom' and (config.position, config.itemsX, config.itemsY) == (3, x // 10 * 10 - 10, y), (config.itemsX, config.itemsY)
+    assert row('Items preset: ').Display() == 'Items preset: Custom' and (config.position, config.itemsX, config.itemsY) == (3, x // 10 * 10 - 10, y), (config.itemsX, config.itemsY)
     assert draw()[1:] == [(k, px + config.itemsX - x, py) for k, px, py in base[1:]]; ok('changing Items X: Custom at absolute pixels, list moved with it')
     row('Items Y: ').OnChange(y // 10 + 1); assert (config.itemsX, config.itemsY) == (x // 10 * 10 - 10, y // 10 * 10 + 10) and anchorRows() == ('Items X: %d' % config.itemsX, 'Items Y: %d' % config.itemsY); ok('changing Items Y: both absolute, shown as set')
-    row('Preset: ').OnChange(pos); assert config.position == pos and draw() == base; ok('a preset restores its live anchor and flow')
+    row('Items preset: ').OnChange(pos); assert config.position == pos and draw() == base; ok('a preset restores its live anchor and flow')
     row('Flow: ').OnChange(2); assert (config.position, config.flow, config.itemsX, config.itemsY) == (3, 2, x, y); ok('changing Flow: Custom, anchor kept where it was')
-    row('Preset: ').OnChange(pos); assert config.flow == [1, 3][pos - 1]
+    row('Items preset: ').OnChange(pos); assert config.flow == [1, 3][pos - 1]
 
 # Custom anchor mid-screen: it stays put in every flow, lines grow the flow's way and stop at that screen edge.
-row('Preset: ').OnChange(3); config.itemsX, config.itemsY = 240, 130; config.columns = 1; config.showFloor = False
+row('Items preset: ').OnChange(3); config.itemsX, config.itemsY = 240, 130; config.columns = 1; config.showFloor = False
 step = {1: (0, size), 2: (0, -size), 3: (size, 0), 4: (-size, 0)}
 first = {1: (240 - size / 2, 130), 2: (240 - size / 2, 130), 3: (240, 130 - size / 2), 4: (240, 130 - size / 2)}
 edge = {1: lambda x, y: y + 0.25 * size <= 270, 2: lambda x, y: y - 0.75 * size >= 0, 3: lambda x, y: x + size / 2 <= 480, 4: lambda x, y: x - size / 2 >= 0}
@@ -91,9 +91,9 @@ for flow in (1, 2, 3, 4):
 row('Flow: ').OnChange(2); assert row('Columns: '); row('Flow: ').OnChange(3); assert row('Rows: '); ok('the count reads Columns for vertical flows, Rows for horizontal')
 
 # Tabs: every row lands in its group.
-tabs = {'General': ['Show HUD', 'Transparency'], 'Timer': ['Show game timer', 'Timer position', 'Timer X', 'Timer Y'],
-        'Items': ['Size', 'Show items', 'Show floorname', 'Text Size', 'Preset', 'Flow', 'Items X', 'Items Y', 'Rows', 'Show passive items', 'Show familiar items', 'Show active items', 'Show temporary items', 'Show items of players who left']}
-assert {r.Display().split(':')[0]: r.tab for r in g.rows.values()} == {label: tab for tab, labels in tabs.items() for label in labels}; ok('each row sits in its tab')
+tabs = {'General': ['Show HUD', 'Transparency'], 'Timer': ['Show game timer', 'Timer preset', 'Timer X offset', 'Timer Y offset'],
+        'Items': ['Show items', 'Items preset', 'Flow', 'Items X', 'Items Y', 'Rows', '--', 'Size', 'Text Size', '--', 'Show floorname', 'Show passive items', 'Show familiar items', 'Show active items', 'Show temporary items', 'Show items of players who left']}
+assert {tab: [r.Display().split(':')[0] for r in g.rows.values() if r.tab == tab] for tab in tabs} == tabs; ok('each tab lists its rows in order, spacers included')
 
 # Save: untrusted values keep what they replace.
 lua.execute('package.loaded.json = { decode = function(t) return t end }')  # Save.read only decodes; hand it the table
