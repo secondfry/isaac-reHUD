@@ -85,11 +85,13 @@ function Layout.drawnMinimapBox()
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do
+			local grid = api:GetRoomShapeGridSize(room.Shape)
 			if room.RenderOffset and Layout.minimapDrawsRoom(api, room) then
-				local grid = api:GetRoomShapeGridSize(room.Shape)
 				left = math.min(left or math.huge, room.RenderOffset.X)
 				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
 				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
+			end
+			if room.TargetRenderOffset and room:IsVisible() then -- flags follow visible rooms only (main.lua:2467)
 				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomSize.Y) -- its own formula, grid X included (main.lua:2475-2477)
 			end
 		end

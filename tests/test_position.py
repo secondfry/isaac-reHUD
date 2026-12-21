@@ -102,7 +102,7 @@ x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X 
 # MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
 lua.execute(r'''
 mapi = { mode = 1, large = false }
-local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), Shape = h, IsVisible = function() return seen end, IsShadow = function() return y == 500 and mapi.shadow end, IsIconVisible = function() return false end } end
+local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), TargetRenderOffset = Vector(0, 0), Shape = h, IsVisible = function() return seen end, IsShadow = function() return y == 500 and mapi.shadow end, IsIconVisible = function() return false end } end
 MinimapAPI = { GlobalScaleX = 1,
   GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
   IsLarge = function() return mapi.large end, IsHUDVisible = function() return true end, GetTransparency = function() return 1 end,
@@ -138,6 +138,7 @@ for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True))
     assert (anchorRows()[1] != 'Items Y: 80') == moved, (hide, boss); ok('MinimapAPI HideInCombat %d, %s fight: %s' % (hide, 'boss' if boss else 'normal', 'map drawn, list moved' if moved else 'map hidden, anchor unchanged'))
 g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
 g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, a shadow room (Compass) below the visible ones: list below it'); g.mapi.shadow = False
+g.mapi.shadow, g.mapi.flags, g.mapi.flagShown = True, 2, True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, bottom flags with a shadow room below: flags placed from visible rooms, list below the shadow'); g.mapi.shadow, g.mapi.flags, g.mapi.flagShown = False, 0, False
 g.mapi.shadow, g.mapi.noShadows = True, True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, ShowShadows and ShowIcons off: an undrawn shadow room does not count'); g.mapi.shadow, g.mapi.noShadows = False, False
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
