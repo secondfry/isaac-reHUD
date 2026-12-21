@@ -82,18 +82,17 @@ function Layout.drawnMinimapBox()
 	else
 		if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- unbounded draws only a question mark (main.lua:1909-1911)
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
-		local roomHeight = roomSize.Y
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do
 			if room.RenderOffset and room:IsVisible() then
 				local grid = api:GetRoomShapeGridSize(room.Shape)
 				left = math.min(left or math.huge, room.RenderOffset.X)
 				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
-				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomHeight)
-				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomHeight) -- its own formula, grid X included (main.lua:2475-2477)
+				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
+				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomSize.Y) -- its own formula, grid X included (main.lua:2475-2477)
 			end
 		end
-		flagsY = flagsMaxY + roomHeight / 2 + 2 -- main.lua:2485-2486
+		flagsY = flagsMaxY + roomSize.Y / 2 + 2 -- main.lua:2485-2486
 	end
 	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then bottom = math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
 	return left, right, bottom
