@@ -88,6 +88,29 @@ for flow in (1, 2, 3, 4):
         if flow == 4: assert ly < iy - 0.75 * size and lx + 40 * config.textScale == ix + size / 2 - 2, (flow, label, item)  # ends at its right edge, facing the previous column
     ok('flow %d: floor label before its first line' % flow)
 
+# Every flow, floor names on and off: each sprite and label stays on screen; a full count of slots never overrides that.
+row('Items preset: ').OnChange(3); config.columns = 4
+half = size / 32
+# The edge the list grows toward (across the flow, an anchor placed near the edge may still hang over it).
+def onScreen(d, flow):
+    for k, x, y in d:
+        box = {'item': (x - 16 * half, y - 24 * half, x + 16 * half, y + 8 * half), 'floor': (x, y, x + 40 * config.textScale, y)}.get(k)
+        if box: assert [box[3] <= 270, box[1] >= 0, box[2] <= 480, box[0] >= 0][flow - 1], (flow, k, x, y)
+floors = lua.table_from([lua.table_from({'id': 1, 'type': 1, 'floor': 'B%d' % (i // 3), 'number': 0}) for i in range(40)])
+for flow in (1, 2, 3, 4):
+    row('Flow: ').OnChange(flow)
+    for floor in (False, True):
+        config.showFloor = floor
+        for x, y in ((10, 10), (240, 130), (470, 260), (100, 70)):
+            config.itemsX, config.itemsY = x, y; onScreen(drawAll(floors), flow)
+    ok('flow %d: every sprite and floor label on screen, floor names on and off' % flow)
+config.showFloor = False
+row('Flow: ').OnChange(2); config.itemsX, config.itemsY = 240, 70
+ys = [y for k, x, y in drawAll(full) if k == 'item']; assert ys and min(ys) - 24 * half >= 0, ys; ok('bottom to top: a partial line that would leave the screen is not drawn')
+config.columns = 1; row('Flow: ').OnChange(1); config.itemsY = 270 - 30 - size + 1  # room one pixel short of a line: the slot count is 0
+assert [d for d in drawAll(full) if d[0] != 'text'] == []; ok('top to bottom: zero room draws nothing, not even the first item')
+config.showFloor = True
+
 row('Flow: ').OnChange(2); assert row('Columns: '); row('Flow: ').OnChange(3); assert row('Rows: '); ok('the count reads Columns for vertical flows, Rows for horizontal')
 
 # Tabs: every row lands in its group.
