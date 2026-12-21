@@ -66,6 +66,7 @@ end
 function Layout.drawnMinimapBox()
 	local api = MinimapAPI
 	if not (api and api.GetConfig and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
+	if Layout.minimapSkipped(api) then return nil end
 	local level = api:GetLevel()
 	if not level then return nil end -- no map this frame (main.lua:2426)
 	local mode = api:GetConfig("DisplayMode")
@@ -84,7 +85,7 @@ function Layout.drawnMinimapBox()
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do
-			if room.RenderOffset and room:IsVisible() then
+			if room.RenderOffset and (room:IsVisible() or room:IsShadow() or room:IsIconVisible()) then -- every room it draws: rooms, shadows, icons (main.lua:1947-2053, 2240)
 				local grid = api:GetRoomShapeGridSize(room.Shape)
 				left = math.min(left or math.huge, room.RenderOffset.X)
 				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
@@ -96,6 +97,21 @@ function Layout.drawnMinimapBox()
 	end
 	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then bottom = math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
 	return left, right, bottom
+end
+
+-- Whether MinimapAPI's render callback returns before drawing anything this frame (main.lua:2262-2315).
+-- shortcut: its "animation files failed to load" return reads a local we cannot see; that frame keeps the list moved.
+function Layout.minimapSkipped(api)
+	if api:GetConfig("Disable") or api.Disable then return true end
+	local room = Game():GetRoom()
+	local boss, clear = room:GetType() == RoomType.ROOM_BOSS, room:IsClear()
+	if boss and not clear and room:GetFrameCount() == 0 then return true end -- boss intro
+	if boss and room:GetBossID() == 55 then return true end -- Mega Satan
+	if api.isRepentance and room:GetType() == RoomType.ROOM_DUNGEON and Game():GetLevel():GetAbsoluteStage() == LevelStage.STAGE8 then return true end -- Beast
+	local hideInCombat = api:GetConfig("HideInCombat")
+	if not clear and (hideInCombat == 3 or hideInCombat == 2 and boss) then return true end
+	if api.UsingPostHUDRender and StageAPI.TransitionAnimationData.State == 2 then return true end -- StageAPI transition
+	return not (api:IsHUDVisible() or api.ForceMapRender)
 end
 
 -- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).

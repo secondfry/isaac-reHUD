@@ -102,10 +102,10 @@ x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X 
 # MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
 lua.execute(r'''
 mapi = { mode = 1, large = false }
-local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), Shape = h, IsVisible = function() return seen end } end
+local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), Shape = h, IsVisible = function() return seen end, IsShadow = function() return y == 500 and mapi.shadow end, IsIconVisible = function() return false end } end
 MinimapAPI = { GlobalScaleX = 1,
   GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
-  IsLarge = function() return mapi.large end,
+  IsLarge = function() return mapi.large end, IsHUDVisible = function() return true end,
   GetScreenTopRight = function() return Vector(480, 0) end,
   GetLevel = function() return { room(10, 1, true), room(100, 2, true), room(500, 1, false) } end,
   GetRoomShapeGridSize = function(_, s) return Vector(1, s) end }
@@ -115,9 +115,11 @@ LevelCurse = LevelCurse or { CURSE_OF_THE_LOST = 1 << 7 }
 local getLevel, getConfig = MinimapAPI.GetLevel, MinimapAPI.GetConfig
 mapi.level, mapi.lost, mapi.flags, mapi.flagShown = true, false, 0, false
 MinimapAPI.GetLevel = function(s) if mapi.level then return getLevel(s) end end
-MinimapAPI.GetConfig = function(s, k) if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
+MinimapAPI.GetConfig = function(s, k) if k == 'HideInCombat' then return mapi.hide end if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
 MinimapAPI.MapFlags = { { condition = function() return mapi.flagShown end } }
-local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; t.GetLevel = function() return l end; return t end
+local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; t.GetLevel = function() return l end
+  t.GetRoom = function() return { GetType = function() return mapi.boss and RoomType.ROOM_BOSS or 1 end, IsClear = function() return not mapi.combat end, GetFrameCount = function() return 10 end, GetBossID = function() return 0 end } end; return t end
+RoomType = RoomType or { ROOM_BOSS = 5, ROOM_DUNGEON = 16 }
 ''')
 row('Items preset: ').OnChange(1); config.showFloor = True
 config.minimapOffset = False; off = draw()
@@ -130,6 +132,12 @@ for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 90)):  #
     assert draw()[1:] == [(k, x, y + bottom + 4 + E - 80) for k, x, y in off[1:]], mode
     ok('MinimapAPI mode %d%s: list starts below its map, X/Y show it' % (mode, ' (large)' if large else ''))
 # Minimap API edge cases: no level, Curse of the Lost, level flags below the map.
+g.mapi.mode, g.mapi.large = 1, False
+for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True)):  # HideInCombat 3: any fight; 2: boss fights only (main.lua:2290-2298)
+    g.mapi.hide, g.mapi.boss, g.mapi.combat = hide, boss, True
+    assert (anchorRows()[1] != 'Items Y: 80') == moved, (hide, boss); ok('MinimapAPI HideInCombat %d, %s fight: %s' % (hide, 'boss' if boss else 'normal', 'map drawn, list moved' if moved else 'map hidden, anchor unchanged'))
+g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
+g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, a shadow room (Compass) below the visible ones: list below it'); g.mapi.shadow = False
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
 g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: unbounded map, anchor unchanged'); g.mapi.lost = False
