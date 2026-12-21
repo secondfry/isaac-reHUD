@@ -35,22 +35,20 @@ local function drawTimer(config, screen, hudPad)
 	fontTimer:DrawStringScaled(text, x + config.timerX, 5 + hudPad.Y + config.timerY, 1, 1, KColor(1, 1, 1, config.transparency), 0, false)
 end
 
--- By flow (layout.FLOWS): the direction each new line goes.
-local FLOW_DIRECTION = { Vector(0, 1), Vector(0, -1), Vector(1, 0), Vector(-1, 0) }
 
 -- Slots fill "lines" of `columns` cells across the flow, ending at the anchor (left of it or above it); each line goes one size further in the flow direction.
 local function slotPosition(config, screen, hudPad, size, slot)
 	local columns = config.columns
 	local line, cell = math.floor(slot / columns), slot % columns
 	local firstCell = size / 2 - size * columns + size * cell
-	local direction = FLOW_DIRECTION[config.flow]
+	local direction = layout.FLOWS[config.flow].direction
 	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
 	return layout.anchor(config, screen, hudPad) + across + direction * (size * line)
 end
 
 -- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
 local function floorNameLayout(config, size, slot)
-	local direction = FLOW_DIRECTION[config.flow]
+	local direction = layout.FLOWS[config.flow].direction
 	if direction.X == 0 then
 		-- Growing up, the label goes under its first line, between it and the line before.
 		local y = direction.Y > 0 and -size / 2 - 2 or 2 - size / 4
@@ -129,12 +127,13 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			local offset, step = floorNameLayout(config, size, slot)
 			local pos = slotPosition(config, screen, hudPad, size, slot) + padding + offset
 			local font = entry.floor:find("[\128-\255]") and fontFloorNameIntl or fontFloorName
-			if FLOW_DIRECTION[config.flow].X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
+			if layout.FLOWS[config.flow].direction.X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
 			font:DrawStringScaledUTF8(entry.floor, pos.X, pos.Y, config.textScale, config.textScale, textColor, 0, false)
 			lastFloor = entry.floor
 			padding = padding + step
 		end
 
+		if slot >= limit then return end -- also a zero limit: no room, nothing drawn
 		local sprite = spriteFor(entry.id)
 		sprite.Color = color
 		sprite.Scale = scale
@@ -146,7 +145,6 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			fontFloorName:DrawStringScaled(tostring(entry.number + 1) .. (entry.letter or ""), corner.X, corner.Y, scale.X, scale.Y, textColor, 0, false)
 		end
 		slot = slot + 1
-		if slot >= limit then return end
 		::continue::
 	end
 end

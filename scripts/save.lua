@@ -10,10 +10,7 @@ local LIMITS = {
 	columns = { 1, 8 }, position = { 1, layout.CUSTOM }, flow = { 1, #layout.FLOWS },
 	itemsX = { 0, layout.ANCHOR_MAX.X }, itemsY = { 0, layout.ANCHOR_MAX.Y },
 }
-for key, axis in pairs(layout.TIMER_AXIS) do
-	local most = layout.TIMER_RANGE[axis] * layout.STEP
-	LIMITS[key] = { -most, most, layout.STEP }
-end
+for key, range in pairs(layout.TIMER_RANGE) do LIMITS[key] = { -range * layout.STEP, range * layout.STEP, layout.STEP } end
 
 -- The save file is untrusted: unknown keys, wrong types and out-of-range numbers keep the default.
 local function mergeConfig(config, saved)

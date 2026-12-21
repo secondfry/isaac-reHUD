@@ -90,6 +90,15 @@ for flow in (1, 2, 3, 4):
 
 row('Flow: ').OnChange(2); assert row('Columns: '); row('Flow: ').OnChange(3); assert row('Rows: '); ok('the count reads Columns for vertical flows, Rows for horizontal')
 
+# Top right + left to right: the anchor sits at the right margin, so no room and no item, floor names on or off.
+for showFloor in (True, False):
+    config.showFloor = showFloor; row('Items preset: ').OnChange(1); row('Flow: ').OnChange(3)
+    assert [d for d in drawAll(full) if d[0] != 'text'] == [], showFloor
+ok('no room toward the flow: nothing drawn')
+
+# Items X at its minimum, pressed Left: the menu keeps it at the minimum instead of wrapping to the maximum.
+x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X stops at its ends (NoLoopFromMaxMin)')
+
 # Tabs: every row lands in its group.
 tabs = {'General': ['Show HUD', 'Transparency'], 'Timer': ['Show game timer', 'Timer preset', 'Timer X offset', 'Timer Y offset'],
         'Items': ['Show items', 'Items preset', 'Flow', 'Items X', 'Items Y', 'Rows', '--', 'Size', 'Text Size', '--', 'Show floorname', 'Show passive items', 'Show familiar items', 'Show active items', 'Show temporary items', 'Show items of players who left']}

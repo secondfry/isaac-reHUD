@@ -2,10 +2,9 @@
 local Layout = {}
 
 Layout.STEP = 10 -- pixels per press on the X/Y rows
-Layout.TIMER_RANGE = { X = 50, Y = 30 } -- timer offset steps: spans a 480x270 screen from either edge in at most 50 presses
-Layout.TIMER_AXIS = { timerX = "X", timerY = "Y" }
+Layout.TIMER_RANGE = { timerX = 50, timerY = 30 } -- timer offset steps: spans a 480x270 screen from either edge in at most 50 presses
 Layout.ANCHOR_MAX = { X = 1920, Y = 1080 } -- item list anchor, absolute pixels: a whole 1080p window even at scale 1
-Layout.FLOWS = { "top to bottom", "bottom to top", "left to right", "right to left" } -- the direction each new line of the item list goes
+Layout.FLOWS = { { name = "top to bottom", direction = Vector(0, 1) }, { name = "bottom to top", direction = Vector(0, -1) }, { name = "left to right", direction = Vector(1, 0) }, { name = "right to left", direction = Vector(-1, 0) } } -- the direction each new line of the item list goes
 Layout.PRESET_FLOW = { 1, 3 } -- by preset: top right grows down, bottom left grows right
 Layout.CUSTOM = 3 -- position: anchor at itemsX/itemsY with a hand-picked flow
 

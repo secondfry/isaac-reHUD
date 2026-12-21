@@ -39,12 +39,13 @@ local function addNumber(setting)
 	menu.AddSetting(MOD_NAME, tab, setting)
 end
 
-local function timerMoved(config) return config.timerX ~= 0 or config.timerY ~= 0 end
+local function timerPreset(config) return (config.timerX ~= 0 or config.timerY ~= 0) and 2 or 1 end
 
 local function addOffset(config, key, label)
-	local range = layout.TIMER_RANGE[layout.TIMER_AXIS[key]]
+	local range = layout.TIMER_RANGE[key]
 	addNumber({
 		Minimum = -range,
+		NoLoopFromMaxMin = true,
 		CurrentSetting = function() return config[key] // layout.STEP end,
 		Maximum = range,
 		Display = function() return label .. config[key] end,
@@ -65,6 +66,7 @@ local function addAnchor(config, axis, label)
 	local function value() return math.floor(layout.anchor(config, layout.screen(), layout.hudPad())[axis]) end
 	addNumber({
 		Minimum = 0,
+		NoLoopFromMaxMin = true,
 		CurrentSetting = function() return value() // layout.STEP end,
 		Maximum = layout.ANCHOR_MAX[axis] // layout.STEP,
 		Display = function() return label .. value() end,
@@ -99,9 +101,9 @@ function Mcm.register(config)
 	tab = "Timer"
 	addBoolean(config, "showTimer", "Show game timer: ")
 	addNumber({
-		CurrentSetting = function() return timerMoved(config) and 2 or 1 end,
+		CurrentSetting = function() return timerPreset(config) end,
 		Maximum = #TIMER_POSITIONS,
-		Display = function() return "Timer preset: " .. TIMER_POSITIONS[timerMoved(config) and 2 or 1] end,
+		Display = function() return "Timer preset: " .. TIMER_POSITIONS[timerPreset(config)] end,
 		OnChange = function(index)
 			if index == 1 then config.timerX, config.timerY = 0, 0 end
 		end,
@@ -125,7 +127,7 @@ function Mcm.register(config)
 	addNumber({
 		CurrentSetting = function() return config.flow end,
 		Maximum = #layout.FLOWS,
-		Display = function() return "Flow: " .. layout.FLOWS[config.flow] end,
+		Display = function() return "Flow: " .. layout.FLOWS[config.flow].name end,
 		OnChange = function(flow) customize(config); config.flow = flow end,
 	})
 	addAnchor(config, "X", "Items X: ")
@@ -133,7 +135,7 @@ function Mcm.register(config)
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,
-		Display = function() return (config.flow <= 2 and "Columns: " or "Rows: ") .. config.columns end,
+		Display = function() return (layout.FLOWS[config.flow].direction.X == 0 and "Columns: " or "Rows: ") .. config.columns end,
 		OnChange = function(columns) config.columns = columns end,
 	})
 	menu.AddSpace(MOD_NAME, tab)
