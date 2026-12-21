@@ -25,20 +25,29 @@ function Layout.anchor(config, screen, hudPad)
 	return Vector(Layout.TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
 end
 
+Layout.HELD_MAP_FADE = 0.5 -- item list alpha factor while MinimapAPI's large map is held open
+
+-- Whether MinimapAPI shows its large map only because the map key is held (main.lua:504-505).
+function Layout.minimapHeld()
+	local api = MinimapAPI
+	return api and api.IsLarge and api.GetConfig and api:IsLarge() and api:GetConfig("DisplayMode") ~= 3 or false
+end
+
 Layout.FLAG_HEIGHT = 8 -- shortcut: level flag icons assumed as tall as a room cell (main.lua:202 roomPixelSize.Y); measure the sprite if the list overlaps them
 
 -- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
 function Layout.minimapBottom()
 	local api = MinimapAPI
-	if not (api and api.GetConfig and api.IsLarge and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
+	if not (api and api.GetConfig and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
 	local level = api:GetLevel()
 	if not level then return nil end -- no map this frame (main.lua:2426)
 	if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- only a question mark (main.lua:1909-1911)
-	local large, mode = api:IsLarge(), api:GetConfig("DisplayMode")
-	if not large and mode == 4 then return nil end -- hidden
+	local mode = api:GetConfig("DisplayMode")
+	local large = mode == 3 -- always large; the large map shown while the map key is held is not followed (user decision)
+	if mode == 4 then return nil end -- hidden
 	local top, positionY = api:GetScreenTopRight().Y, api:GetConfig("PositionY")
 	local bottom, flagsY
-	if not large and mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bottom bar at main.lua:2068, 2077
+	if mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bottom bar at main.lua:2068, 2077
 		bottom = top + positionY - 2 + api:GetConfig("MapFrameHeight")
 		flagsY = top + api:GetConfig("MapFrameHeight") + positionY + 8 -- main.lua:2452-2453
 	else

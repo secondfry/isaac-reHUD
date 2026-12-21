@@ -110,8 +110,9 @@ end
 local function drawItems(config, entries, characterCount, screen, hudPad)
 	local size = 32 * config.spriteScale
 	local limit = maxDisplay(config, screen, hudPad, size)
-	local color = Color(1, 1, 1, config.transparency)
-	local textColor = KColor(1, 1, 1, config.transparency)
+	local alpha = config.transparency * (layout.minimapHeld() and layout.HELD_MAP_FADE or 1)
+	local color = Color(1, 1, 1, alpha)
+	local textColor = KColor(1, 1, 1, alpha)
 	local scale = Vector(config.spriteScale, config.spriteScale)
 	local columns = config.columns
 	local slot, lastFloor, padding = 0, "", Vector(0, 0)

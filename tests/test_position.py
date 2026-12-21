@@ -137,6 +137,14 @@ g.mapi.flagShown = True
 for mode, y in ((1, 100 + 2 + 7 + 7 / 2 + 2 + 8 + 4), (2, 0 + 48 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its flag formula uses grid X 1; bounded: frame 48, PositionY 2, +8 then flag height 8
     g.mapi.mode = mode; assert anchorRows()[1] == 'Items Y: %d' % y, (mode, anchorRows()); ok('MinimapAPI mode %d, bottom flags shown: list starts below them' % mode)
 g.mapi.flags, g.mapi.flagShown = 0, False
+# Held map key (IsLarge in a small mode): the anchor stays on the normal map and items draw at HELD_MAP_FADE alpha; DisplayMode 3 is large, not held.
+lua.execute("MinimapAPI.IsLarge = function() return mapi.large or mapi.mode == 3 end; alphas = {}; Color = function(_, _, _, a) alphas[#alphas + 1] = a; return {} end")
+def alpha(): g.alphas = lua.table_from([]); draw(); return g.alphas[1]
+g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: 118'; ok('MinimapAPI, map key held: anchor stays below the normal map')
+assert alpha() == config.transparency * 0.5; ok('MinimapAPI, map key held: items at half alpha')
+g.mapi.large = False; assert alpha() == config.transparency; ok('MinimapAPI, map key released: items at full alpha')
+g.mapi.mode = 3; assert alpha() == config.transparency and anchorRows()[1] == 'Items Y: 134'; ok('MinimapAPI DisplayMode 3: large, not held')
+g.mapi.mode = 1; lua.execute('Color = KColor')
 g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI hidden: anchor unchanged')
 g.mapi.mode = 1
 row('Items preset: ').OnChange(2); assert draw() == draw(Before); ok('MinimapAPI, Bottom left: drawn as 5e74163')
