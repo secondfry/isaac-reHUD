@@ -43,3 +43,29 @@ _Avoid_: absorb, fold
 **Run**:
 The game's own run, from a `restart` or a new game to its end.
 _Avoid_: session (that is the harness's)
+
+## HUD layout
+
+**Item list**:
+ReHUD's list of collected item icons, newest first, grouped by floor; each floor's group starts with its floor name.
+_Avoid_: items HUD, grid
+
+**Anchor point**:
+Where the item list starts, in screen pixels from the top-left; the menu shows it as Items X / Items Y.
+_Avoid_: start point, origin, position
+
+**Flow**:
+The direction the item list grows from its anchor point: top to bottom, bottom to top, left to right, right to left. It never moves the anchor point.
+_Avoid_: direction, orientation
+
+**Line**:
+One row (vertical flows) or column (horizontal flows) of the item list, as many icons as Rows/Columns says; each new line goes one icon further along the flow.
+_Avoid_: row (unless the flow is vertical), slot
+
+**Preset**:
+A named placement worked out live from the screen size and the HUD Offset option: Top right (under the minimap, top to bottom) and Bottom left (along the bottom, left to right) for the item list, top for the timer. Changing X, Y or Flow by hand turns it to Custom, which keeps fixed pixels.
+_Avoid_: position, layout, default/bottom (the names before 2.10)
+
+**Timer offset**:
+How far the timer is moved from its top-centre preset spot (Timer X offset, Timer Y offset). Unlike the item list, the timer has no anchor point of its own.
+_Avoid_: timer position, timer X

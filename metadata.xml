@@ -16,6 +16,7 @@ Adds a more customizable smaller version of the &quot;Extra HUD&quot;, which dis
 - [b]New filters[/b]: active items, and temporary items (Lemegeton wisps, Zodiac, 3 Dollar Bill), which are marked with a small clock.
 - [b]One icon per copy[/b]: an item held twice (picked up twice, owned plus a character's innate copy like Cain's Lucky Foot, owned plus a Lemegeton wisp) shows twice. Each wisp, Zodiac or 3 Dollar Bill copy gets its own clock; when a copy goes, the oldest icon of that kind leaves.
 - [b]Timer[/b] shows hundredths of a second.
+- [b]Move the timer and the item list[/b] anywhere on screen; the list can grow in any direction.
 - [b]Co-op and Jacob and Esau[/b]: lists every character's items, grouped by player within each floor and marked with a character number when there is more than one; Jacob and Esau share one number as 1a and 1b, and so do Tainted Lazarus and Dead Tainted Lazarus. Items of players who leave stay hidden unless [b]Show items of players who left[/b] is on.
 
 [h1]Features of original[/h1]
@@ -34,7 +35,7 @@ to wofsauge for the original reHUD!
 to Piber for the Mod config menu!
 to Skojanza for helping bugfix the original mod
 to _Kilburn for the screen-size helper in the original mod</description>
-    <version>2.9</version>
+    <version>2.10</version>
     <visibility>Public</visibility>
     <tag id="Lua"/>
     <tag id="Items"/>
