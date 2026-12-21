@@ -150,6 +150,10 @@ g.mapi.shift = 300; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('Min
 assert alpha() == config.transparency * 0.5; ok('MinimapAPI, map key held: items at half alpha')
 g.mapi.large = False; assert alpha() == config.transparency; ok('MinimapAPI, map key released: items at full alpha')
 g.mapi.mode = 3; assert alpha() == config.transparency and anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI DisplayMode 3: large, not held')
+# A short tap: held for a few frames in mode 1 (list stays, fades), then released into mode 3 by NextMapDisplayMode (main.lua:1829-1830): the list follows the huge map, unfaded.
+g.mapi.mode, g.mapi.large = 1, False; anchorRows()
+g.mapi.large = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E) and alpha() == config.transparency * 0.5; ok('MinimapAPI tap, key down: list stays and fades')
+g.mapi.large, g.mapi.mode = False, 3; assert anchorRows()[1] == 'Items Y: %d' % (134 + E) and alpha() == config.transparency; ok('MinimapAPI tap, released into the huge map: list follows it, unfaded')
 g.mapi.mode = 1; lua.execute('Color = KColor')
 # The topmost drawn pixel (sprite top or floor name top) sits MAP_GAP below the stub map (bottom 114) at either sprite scale.
 g.mapi.mode, g.mapi.large = 1, False
