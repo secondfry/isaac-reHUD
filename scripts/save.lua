@@ -1,14 +1,14 @@
 -- Mod save file: { config = {...}, items = { ids }, floor = { names }, owner = { character keys }, temporary = { booleans, 0 for unknown }, roster = { { key, number, group, swapped, left, innate = { { type, ids } }, type, partner, esauJr, summoned, twin } } };
 -- earlier versions wrote neither owner nor roster, older saves have no innate, saves before 2.8 no temporary, type, partner, esauJr or summoned, and saves before twin letters no twin.
 local json = require("json")
-local offsets = include("scripts.offsets")
+local layout = include("scripts.layout")
 
 local Save = {}
 
 -- Match the MCM entries; other values break layout maths or menu labels.
-local LIMITS = { columns = { 1, 8 }, position = { 1, 2 } }
-for key, axis in pairs(offsets.AXIS) do
-	local most = offsets.RANGE[axis] * offsets.STEP
+local LIMITS = { columns = { 1, 8 }, position = { 1, 2 }, flow = { 1, #layout.FLOWS } }
+for key, axis in pairs(layout.AXIS) do
+	local most = layout.RANGE[axis] * layout.STEP
 	LIMITS[key] = { -most, most }
 end
 
@@ -23,6 +23,8 @@ local function mergeConfig(config, saved)
 		end
 		if valid then config[key] = value end
 	end
+	-- Saves before flow keep the look of their position.
+	if saved.flow == nil then config.flow = layout.PRESET_FLOW[config.position] end
 end
 
 function Save.write(mod, config, ids, floors, owners, rows, temporaries)

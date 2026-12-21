@@ -1,14 +1,15 @@
 -- Settings page for Mod Config Menu Impure or Pure. ReHUD keeps owning its config and save; MCM only edits the table.
 local Mcm = {}
 
-local MOD_NAME, CATEGORY = "ReHUD", "General"
+local MOD_NAME = "ReHUD"
 local STEPS = { 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 0.9, 1 } -- size, text size and transparency
-local POSITIONS = { "default", "bottom", "Custom" } -- the item list's presets; the last entry shows while an offset is set
+local POSITIONS = { "default", "bottom", "Custom" } -- the item list's presets; the last entry shows while an offset or a non-preset flow is set
 local TIMER_POSITIONS = { "top", "Custom" }
-local offsets = include("scripts.offsets")
+local layout = include("scripts.layout")
 
 local registered = false
 local menu -- Impure sets both MCM and ModConfigMenu; Pure only ModConfigMenu
+local tab -- the category (tab) rows are added to, set by register before each group
 
 local function indexOf(list, value)
 	for i, v in ipairs(list) do
@@ -19,7 +20,7 @@ end
 
 -- `invert` is for "disable", which the menu shows as "Show HUD". `info` is the optional help text.
 local function addBoolean(config, key, label, invert, info)
-	menu.AddSetting(MOD_NAME, CATEGORY, {
+	menu.AddSetting(MOD_NAME, tab, {
 		Type = menu.OptionType.BOOLEAN,
 		Info = info,
 		CurrentSetting = function() return config[key] end,
@@ -35,12 +36,13 @@ end
 local function addNumber(setting)
 	setting.Type = menu.OptionType.NUMBER
 	setting.Minimum = setting.Minimum or 1
-	menu.AddSetting(MOD_NAME, CATEGORY, setting)
+	menu.AddSetting(MOD_NAME, tab, setting)
 end
 
--- Preset row over a pair of offsets: shows "Custom" while either is set; picking a preset zeroes both and calls `apply`.
-local function addPreset(config, label, presets, prefix, current, apply)
-	local function isCustom() return config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 end
+local function moved(config, prefix) return config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 end
+
+-- Preset row: shows "Custom" (the last entry) while `isCustom`; picking a preset zeroes the element's offsets and calls `apply`.
+local function addPreset(config, label, presets, prefix, isCustom, current, apply)
 	addNumber({
 		CurrentSetting = function() return isCustom() and #presets or current() end,
 		Maximum = #presets,
@@ -54,13 +56,13 @@ local function addPreset(config, label, presets, prefix, current, apply)
 end
 
 local function addOffset(config, key, label)
-	local range = offsets.RANGE[offsets.AXIS[key]]
+	local range = layout.RANGE[layout.AXIS[key]]
 	addNumber({
 		Minimum = -range,
-		CurrentSetting = function() return config[key] // offsets.STEP end,
+		CurrentSetting = function() return config[key] // layout.STEP end,
 		Maximum = range,
 		Display = function() return label .. config[key] end,
-		OnChange = function(steps) config[key] = steps * offsets.STEP end,
+		OnChange = function(steps) config[key] = steps * layout.STEP end,
 	})
 end
 
@@ -81,29 +83,44 @@ function Mcm.register(config)
 	if not (menu and menu.AddSetting) then return end
 	registered = true
 
+	tab = "General"
 	addBoolean(config, "disable", "Show HUD: ", true)
-	addStep(config, "spriteScale", "Size: ")
+	addStep(config, "transparency", "Transparency: ")
+
+	tab = "Timer"
 	addBoolean(config, "showTimer", "Show game timer: ")
-	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return 1 end, function() end)
+	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return moved(config, "timer") end, function() return 1 end, function() end)
 	addOffset(config, "timerX", "Timer X: ")
 	addOffset(config, "timerY", "Timer Y: ")
+
+	tab = "Items"
+	addStep(config, "spriteScale", "Size: ")
 	addBoolean(config, "showItems", "Show items: ")
 	addBoolean(config, "showFloor", "Show floorname: ")
 	addStep(config, "textScale", "Text Size: ")
-	addPreset(config, "Position: ", POSITIONS, "items", function() return config.position end, function(position)
-		config.position = position
-		config.columns = position == 1 and 4 or 1
-	end)
+	addPreset(config, "Position: ", POSITIONS, "items",
+		function() return moved(config, "items") or config.flow ~= layout.PRESET_FLOW[config.position] end,
+		function() return config.position end,
+		function(position)
+			config.position = position
+			config.flow = layout.PRESET_FLOW[position]
+			config.columns = position == 1 and 4 or 1
+		end)
+	addNumber({
+		CurrentSetting = function() return config.flow end,
+		Maximum = #layout.FLOWS,
+		Display = function() return "Flow: " .. layout.FLOWS[config.flow] end,
+		OnChange = function(flow) config.flow = flow end,
+	})
 	addOffset(config, "itemsX", "Items X: ")
 	addOffset(config, "itemsY", "Items Y: ")
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,
-		Display = function() return (config.position == 1 and "Columns: " or "Rows: ") .. config.columns end,
+		Display = function() return (config.flow <= 2 and "Columns: " or "Rows: ") .. config.columns end,
 		OnChange = function(columns) config.columns = columns end,
 	})
-	addStep(config, "transparency", "Transparency: ")
-	menu.AddSpace(MOD_NAME, CATEGORY)
+	menu.AddSpace(MOD_NAME, tab)
 	addBoolean(config, "showPassive", "Show passive items: ")
 	addBoolean(config, "showFamiliar", "Show familiar items: ")
 	addBoolean(config, "showActive", "Show active items: ")

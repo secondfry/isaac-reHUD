@@ -37,35 +37,51 @@ local function drawTimer(config, screen, hudPad)
 	fontTimer:DrawStringScaled(text, x + config.timerX, 5 + hudPad.Y + config.timerY, 1, 1, KColor(1, 1, 1, config.transparency), 0, false)
 end
 
--- Slots fill "lines" of `columns` cells: rows under the minimap (position 1) or columns along the bottom (position 2).
+-- By flow (layout.FLOWS): the direction each new line goes.
+local FLOW_DIRECTION = { Vector(0, 1), Vector(0, -1), Vector(1, 0), Vector(-1, 0) }
+
+-- Where line 0 starts, before offsets: under the minimap (position 1) or along the bottom (position 2).
+local function anchor(config, screen, hudPad)
+	if config.position == 1 then return Vector(screen.X - hudPad.X, MAP_PADDING + hudPad.Y) end
+	return Vector(TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
+end
+
+-- Slots fill "lines" of `columns` cells across the flow, ending at the anchor; each line goes one size further in the flow direction.
 local function slotPosition(config, screen, hudPad, size, slot)
 	local columns = config.columns
 	local line, cell = math.floor(slot / columns), slot % columns
 	local firstCell = size / 2 - size * columns + size * cell
-	local offset = Vector(config.itemsX, config.itemsY)
-	if config.position == 1 then
-		return Vector(screen.X - hudPad.X + firstCell, MAP_PADDING + hudPad.Y + size * line) + offset
-	end
-	return Vector(TRINKET_PADDING + hudPad.X + size * line, screen.Y - hudPad.Y + firstCell) + offset
+	local direction = FLOW_DIRECTION[config.flow]
+	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
+	return anchor(config, screen, hudPad) + across + direction * (size * line) + Vector(config.itemsX, config.itemsY)
 end
 
--- Floor name sits just before its first line; the following items shift by `step` to make room.
+-- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
 local function floorNameLayout(config, size, slot)
-	if config.position == 1 then
-		return Vector(-size / 2, -size / 2 - 2), Vector(0, size / 2)
+	local direction = FLOW_DIRECTION[config.flow]
+	if direction.X == 0 then
+		-- Growing up, the label goes under its first line, between it and the line before.
+		local y = direction.Y > 0 and -size / 2 - 2 or 2 - size / 4
+		return Vector(-size / 2, y), direction * (size / 2)
 	end
-	if slot == 0 then
-		return Vector(2 - size / 2, -size), Vector(0, 0)
-	end
-	return Vector(2, -size), Vector(size / 2, 0)
+	-- Lines side by side: the label goes above its first column, at the column's left edge.
+	local step = slot == 0 and Vector(0, 0) or direction * (size / 2)
+	return Vector(step.X + 2 - size / 2, -size), step
+end
+
+-- Room from the anchor to the screen edge the list grows toward. An offset toward that edge takes room; one away from it gives none (those items would start off screen).
+-- shortcut: the top and left edges keep only the HUD offset as margin, unlike the card and pill margins at the bottom and right; add one if a vanilla element turns out to overlap.
+local function room(config, screen, hudPad)
+	local start = anchor(config, screen, hudPad)
+	local x, y, flow = config.itemsX, config.itemsY, config.flow
+	if flow == 1 then return screen.Y - hudPad.Y - CARD_PADDING_TOP - start.Y - math.max(0, y) end
+	if flow == 2 then return start.Y + math.min(0, y) - hudPad.Y end
+	if flow == 3 then return screen.X - hudPad.X - CARD_PADDING_LEFT - start.X - math.max(0, x) end
+	return start.X + math.min(0, x) - hudPad.X
 end
 
 local function maxDisplay(config, screen, hudPad, size)
-	-- A positive offset along the fill direction takes room from the far end; a negative one gives none (those items would start off screen).
-	local fillable = config.position == 1
-		and screen.Y - 2 * hudPad.Y - MAP_PADDING - CARD_PADDING_TOP - math.max(0, config.itemsY)
-		or screen.X - 2 * hudPad.X - TRINKET_PADDING - CARD_PADDING_LEFT - math.max(0, config.itemsX)
-	return math.max(0, math.floor(fillable / size * config.columns))
+	return math.max(0, math.floor(room(config, screen, hudPad) / size * config.columns))
 end
 
 local function spriteFor(id)

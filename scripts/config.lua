@@ -5,6 +5,7 @@ return {
 	textScale = 0.5,
 	columns = 4,
 	position = 1, -- 1: under the minimap, 2: along the bottom
+	flow = 1, -- index into layout.FLOWS
 	transparency = 0.5,
 	showPassive = true,
 	showFamiliar = true,

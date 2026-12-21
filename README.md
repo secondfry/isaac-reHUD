@@ -12,7 +12,7 @@ Adds a more customizable smaller version of the "Extra HUD", which displays the 
 - **New filters**: active items, and temporary items (Lemegeton wisps, Zodiac, 3 Dollar Bill), which are marked with a small clock.
 - **One icon per copy**: an item held twice (picked up twice, owned plus a character's innate copy like Cain's Lucky Foot, owned plus a Lemegeton wisp) shows twice. Each wisp, Zodiac or 3 Dollar Bill copy gets its own clock; when a copy goes, the oldest icon of that kind leaves.
 - **Timer** shows hundredths of a second.
-- **Move the timer and the item list** (floor names move with it) with the Timer X/Y and Items X/Y settings; the position rows show "Custom" until you pick a preset again.
+- **Move the timer and the item list** (floor names move with it) with the Timer X/Y and Items X/Y settings, and pick which way the list grows (Flow: top to bottom, bottom to top, left to right, right to left); the position rows show "Custom" until you pick a preset again. Settings are split into General, Timer and Items tabs.
 - **Co-op and Jacob and Esau**: lists every character's items, grouped by player within each floor and marked with a character number when there is more than one; Jacob and Esau share one number as 1a and 1b, and so do Tainted Lazarus and Dead Tainted Lazarus. Items of players who leave stay hidden unless **Show items of players who left** is on.
 
 ## Features of original
