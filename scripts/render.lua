@@ -94,7 +94,7 @@ end
 
 -- Newest item first, badged with the character number and twin letter (1a) once a second character is known (a solo run looks as before).
 local function drawItems(config, entries, characterCount, screen, hudPad)
-	local size = 32 * config.spriteScale
+	local size = layout.cellSize(config)
 	local limit = maxDisplay(config, screen, hudPad, size)
 	local color = Color(1, 1, 1, config.transparency)
 	local textColor = KColor(1, 1, 1, config.transparency)

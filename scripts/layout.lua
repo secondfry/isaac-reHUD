@@ -26,6 +26,8 @@ function Layout.anchor(config, screen, hudPad)
 	return Vector(Layout.TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
 end
 
+function Layout.cellSize(config) return 32 * config.spriteScale end -- one item cell, the 32x32 sprite frame at sprite scale
+
 Layout.ITEM_TOP_LEFT = Vector(-16, -24) -- item sprite's top-left corner from its render position, at sprite scale 1
 
 -- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
@@ -43,7 +45,7 @@ end
 
 -- How far the item list reaches above its anchor: the first sprite's top or its floor name, whichever is higher.
 function Layout.extentAbove(config)
-	local size = 32 * config.spriteScale
+	local size = Layout.cellSize(config)
 	local sprite = -Layout.ITEM_TOP_LEFT.Y * config.spriteScale
 	if not config.showFloor then return sprite end
 	local label, step = Layout.floorNameLayout(config, size, 0)
@@ -57,7 +59,7 @@ Layout.FLAG_HEIGHT = 8 -- shortcut: level flag icons assumed as tall as a room c
 function Layout.minimapBottomOver(config, x, y)
 	local left, right, bottom = Layout.drawnMinimapBox()
 	if not bottom then return nil end
-	local listLeft = x - config.columns * 32 * config.spriteScale
+	local listLeft = x - config.columns * Layout.cellSize(config)
 	if bottom <= y - Layout.extentAbove(config) or left >= x or right <= listLeft then return nil end
 	return bottom
 end
@@ -83,19 +85,16 @@ function Layout.drawnMinimapBox()
 	else
 		if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- unbounded draws only a question mark (main.lua:1909-1911)
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
-		local flagsMaxY = 0
+		-- shortcut: counts every room with display flags, as MinimapAPI's own map extent does (main.lua:1538), so with its shadows or icons off the list may sit lower than needed, never overlapping (user-accepted); mirror its per-pass rules if that bites.
 		for _, room in ipairs(level) do
-			local grid = api:GetRoomShapeGridSize(room.Shape)
-			if room.RenderOffset and Layout.minimapDrawsRoom(api, room) then
+			if room.RenderOffset and room:GetDisplayFlags() > 0 then
+				local grid = api:GetRoomShapeGridSize(room.Shape)
 				left = math.min(left or math.huge, room.RenderOffset.X)
 				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
 				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
 			end
-			if room.TargetRenderOffset and room:IsVisible() then -- flags follow visible rooms only (main.lua:2467)
-				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomSize.Y) -- its own formula, grid X included (main.lua:2475-2477)
-			end
 		end
-		flagsY = flagsMaxY + roomSize.Y / 2 + 2 -- main.lua:2485-2486
+		if bottom then flagsY = bottom + positionY + roomSize.Y / 2 + 2 end -- under the same rooms (main.lua:2485-2486)
 	end
 	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then bottom = math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
 	return left, right, bottom
@@ -114,15 +113,6 @@ function Layout.minimapSkipped(api)
 	if not clear and (hideInCombat == 3 or hideInCombat == 2 and boss) then return true end
 	if api.UsingPostHUDRender and StageAPI.TransitionAnimationData.State == 2 then return true end -- StageAPI transition
 	return not (api:IsHUDVisible() or api.ForceMapRender)
-end
-
--- Whether MinimapAPI's unbounded map draws anything of the room: the room (main.lua:1947), its shadow when shadows are on at full opacity (2227, 2240), its icons when icons are on (2026, 2032), locked icons on a shadow (2053).
-function Layout.minimapDrawsRoom(api, room)
-	if room:IsVisible() then return true end
-	local shadow = room:IsShadow()
-	if shadow and api:GetConfig("ShowShadows") and api:GetTransparency() == 1 then return true end
-	if not api:GetConfig("ShowIcons") then return false end
-	return room:IsIconVisible() or shadow and room.LockedIcons ~= nil and #room.LockedIcons > 0
 end
 
 -- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).
