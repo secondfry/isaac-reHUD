@@ -132,6 +132,7 @@ function Mcm.register(config)
 	})
 	addAnchor(config, "X", "Items X: ")
 	addAnchor(config, "Y", "Items Y: ")
+	addBoolean(config, "minimapOffset", "Offset position by Minimap API bounds: ")
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,

@@ -99,9 +99,35 @@ ok('no room toward the flow: nothing drawn')
 # Items X at its minimum, pressed Left: the menu keeps it at the minimum instead of wrapping to the maximum.
 x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X stops at its ends (NoLoopFromMaxMin)')
 
+# MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
+lua.execute(r'''
+mapi = { mode = 1, large = false }
+local room = function(y, h, seen) return { RenderOffset = Vector(400, y), Shape = h, IsVisible = function() return seen end } end
+MinimapAPI = { GlobalScaleX = 1,
+  GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionY = 2, MapFrameHeight = 48 })[k] end,
+  IsLarge = function() return mapi.large end,
+  GetScreenTopRight = function() return Vector(480, 0) end,
+  GetLevel = function() return { room(10, 1, true), room(100, 2, true), room(500, 1, false) } end,
+  GetRoomShapeGridSize = function(_, s) return Vector(1, s) end }
+''')
+row('Items preset: ').OnChange(1); config.showFloor = True
+config.minimapOffset = False; off = draw()
+assert anchorRows() == ('Items X: 480', 'Items Y: 80'); ok('MinimapAPI, option off: anchor unchanged')
+config.minimapOffset = True
+for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 50)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 + frame 48
+    g.mapi.mode, g.mapi.large = mode, large
+    assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4)), (mode, anchorRows())
+    assert draw()[1:] == [(k, x, y + bottom + 4 - 80) for k, x, y in off[1:]], mode
+    ok('MinimapAPI mode %d%s: list starts below its map, X/Y show it' % (mode, ' (large)' if large else ''))
+g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI hidden: anchor unchanged')
+g.mapi.mode = 1
+row('Items preset: ').OnChange(2); assert draw() == draw(Before); ok('MinimapAPI, Bottom left: drawn as 5e74163')
+row('Items preset: ').OnChange(3); config.itemsX, config.itemsY = 240, 130; assert anchorRows() == ('Items X: 240', 'Items Y: 130'); ok('MinimapAPI, Custom: its own pixels')
+lua.execute('MinimapAPI = nil'); row('Items preset: ').OnChange(1); row('Flow: ').OnChange(3)  # back to the state before this block
+
 # Tabs: every row lands in its group.
 tabs = {'General': ['Show HUD', 'Transparency'], 'Timer': ['Show game timer', 'Timer preset', 'Timer X offset', 'Timer Y offset'],
-        'Items': ['Show items', 'Items preset', 'Flow', 'Items X', 'Items Y', 'Rows', '--', 'Size', 'Text Size', '--', 'Show floorname', 'Show passive items', 'Show familiar items', 'Show active items', 'Show temporary items', 'Show items of players who left']}
+        'Items': ['Show items', 'Items preset', 'Flow', 'Items X', 'Items Y', 'Offset position by Minimap API bounds', 'Rows', '--', 'Size', 'Text Size', '--', 'Show floorname', 'Show passive items', 'Show familiar items', 'Show active items', 'Show temporary items', 'Show items of players who left']}
 assert {tab: [r.Display().split(':')[0] for r in g.rows.values() if r.tab == tab] for tab in tabs} == tabs; ok('each tab lists its rows in order, spacers included')
 
 # Save: untrusted values keep what they replace.

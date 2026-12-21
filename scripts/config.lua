@@ -14,6 +14,7 @@ return {
 	showTimer = true,
 	showItems = true,
 	showFloor = true,
+	minimapOffset = true, -- Top right: start below MinimapAPI's map when it draws one
 	showLeft = false, -- also list the items of players who left the run
 	timerX = 0, timerY = 0, -- pixel offsets from the timer's preset position
 	itemsX = 0, itemsY = 0, -- Custom only: where the item list starts, in screen pixels (floor names move with it)
