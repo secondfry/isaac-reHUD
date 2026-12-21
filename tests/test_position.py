@@ -110,15 +110,33 @@ MinimapAPI = { GlobalScaleX = 1,
   GetLevel = function() return { room(10, 1, true), room(100, 2, true), room(500, 1, false) } end,
   GetRoomShapeGridSize = function(_, s) return Vector(1, s) end }
 ''')
+lua.execute(r'''
+LevelCurse = LevelCurse or { CURSE_OF_THE_LOST = 1 << 7 }
+local getLevel, getConfig = MinimapAPI.GetLevel, MinimapAPI.GetConfig
+mapi.level, mapi.lost, mapi.flags, mapi.flagShown = true, false, 0, false
+MinimapAPI.GetLevel = function(s) if mapi.level then return getLevel(s) end end
+MinimapAPI.GetConfig = function(s, k) if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
+MinimapAPI.MapFlags = { { condition = function() return mapi.flagShown end } }
+local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; t.GetLevel = function() return l end; return t end
+''')
 row('Items preset: ').OnChange(1); config.showFloor = True
 config.minimapOffset = False; off = draw()
 assert anchorRows() == ('Items X: 480', 'Items Y: 80'); ok('MinimapAPI, option off: anchor unchanged')
 config.minimapOffset = True
-for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 50)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 + frame 48
+for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 48)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 - 2 + frame 48
     g.mapi.mode, g.mapi.large = mode, large
     assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4)), (mode, anchorRows())
     assert draw()[1:] == [(k, x, y + bottom + 4 - 80) for k, x, y in off[1:]], mode
     ok('MinimapAPI mode %d%s: list starts below its map, X/Y show it' % (mode, ' (large)' if large else ''))
+# Minimap API edge cases: no level, Curse of the Lost, level flags below the map.
+g.mapi.mode, g.mapi.large = 1, False
+g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
+g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: anchor unchanged'); g.mapi.lost = False
+g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: 118'; ok('MinimapAPI, bottom flags but none shown: below the map')
+g.mapi.flagShown = True
+for mode, y in ((1, 100 + 2 + 7 + 7 / 2 + 2 + 8 + 4), (2, 0 + 48 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its flag formula uses grid X 1; bounded: frame 48, PositionY 2, +8 then flag height 8
+    g.mapi.mode = mode; assert anchorRows()[1] == 'Items Y: %d' % y, (mode, anchorRows()); ok('MinimapAPI mode %d, bottom flags shown: list starts below them' % mode)
+g.mapi.flags, g.mapi.flagShown = 0, False
 g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI hidden: anchor unchanged')
 g.mapi.mode = 1
 row('Items preset: ').OnChange(2); assert draw() == draw(Before); ok('MinimapAPI, Bottom left: drawn as 5e74163')

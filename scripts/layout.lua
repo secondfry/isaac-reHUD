@@ -25,23 +25,44 @@ function Layout.anchor(config, screen, hudPad)
 	return Vector(Layout.TRINKET_PADDING + hudPad.X, screen.Y - hudPad.Y)
 end
 
--- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2428-2478); nil when it draws none or is absent.
+Layout.FLAG_HEIGHT = 8 -- shortcut: level flag icons assumed as tall as a room cell (main.lua:202 roomPixelSize.Y); measure the sprite if the list overlaps them
+
+-- Bottom edge of the map MinimapAPI draws now, the way its own render picks a mode (minimapapi/main.lua 2426-2489); nil when it draws none or is absent.
 function Layout.minimapBottom()
 	local api = MinimapAPI
 	if not (api and api.GetConfig and api.IsLarge and api.GetScreenTopRight and api.GetLevel and api.GetRoomShapeGridSize) then return nil end
+	local level = api:GetLevel()
+	if not level then return nil end -- no map this frame (main.lua:2426)
+	if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- only a question mark (main.lua:1909-1911)
 	local large, mode = api:IsLarge(), api:GetConfig("DisplayMode")
 	if not large and mode == 4 then return nil end -- hidden
-	if not large and mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame
-		return api:GetScreenTopRight().Y + api:GetConfig("PositionY") + api:GetConfig("MapFrameHeight")
-	end
-	local roomHeight = large and 15 or 7 -- its largeRoomSize.Y / roomSize.Y (main.lua:201, 207)
-	local bottom
-	for _, room in ipairs(api:GetLevel()) do
-		if room.RenderOffset and room:IsVisible() then
-			bottom = math.max(bottom or 0, room.RenderOffset.Y + api:GetRoomShapeGridSize(room.Shape).Y * roomHeight)
+	local top, positionY = api:GetScreenTopRight().Y, api:GetConfig("PositionY")
+	local bottom, flagsY
+	if not large and mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bottom bar at main.lua:2068, 2077
+		bottom = top + positionY - 2 + api:GetConfig("MapFrameHeight")
+		flagsY = top + api:GetConfig("MapFrameHeight") + positionY + 8 -- main.lua:2452-2453
+	else
+		local roomHeight = large and 15 or 7 -- its largeRoomSize.Y / roomSize.Y (main.lua:201, 207)
+		local flagsMaxY = 0
+		for _, room in ipairs(level) do
+			if room.RenderOffset and room:IsVisible() then
+				local grid = api:GetRoomShapeGridSize(room.Shape)
+				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomHeight)
+				flagsMaxY = math.max(flagsMaxY, room.RenderOffset.Y + positionY + grid.X * roomHeight) -- its own formula, grid X included (main.lua:2475-2477)
+			end
 		end
+		flagsY = flagsMaxY + roomHeight / 2 + 2 -- main.lua:2485-2486
 	end
+	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then return math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
 	return bottom
+end
+
+-- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).
+function Layout.anyLevelFlag(api)
+	for _, flag in ipairs(api.MapFlags or {}) do
+		if flag.condition() then return true end
+	end
+	return false
 end
 
 return Layout
