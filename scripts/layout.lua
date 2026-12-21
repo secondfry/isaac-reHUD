@@ -85,7 +85,7 @@ function Layout.drawnMinimapBox()
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
 		local flagsMaxY = 0
 		for _, room in ipairs(level) do
-			if room.RenderOffset and (room:IsVisible() or room:IsShadow() or room:IsIconVisible()) then -- every room it draws: rooms, shadows, icons (main.lua:1947-2053, 2240)
+			if room.RenderOffset and Layout.minimapDrawsRoom(api, room) then
 				local grid = api:GetRoomShapeGridSize(room.Shape)
 				left = math.min(left or math.huge, room.RenderOffset.X)
 				right = math.max(right or -math.huge, room.RenderOffset.X + grid.X * roomSize.X)
@@ -112,6 +112,15 @@ function Layout.minimapSkipped(api)
 	if not clear and (hideInCombat == 3 or hideInCombat == 2 and boss) then return true end
 	if api.UsingPostHUDRender and StageAPI.TransitionAnimationData.State == 2 then return true end -- StageAPI transition
 	return not (api:IsHUDVisible() or api.ForceMapRender)
+end
+
+-- Whether MinimapAPI's unbounded map draws anything of the room: the room (main.lua:1947), its shadow when shadows are on at full opacity (2227, 2240), its icons when icons are on (2026, 2032), locked icons on a shadow (2053).
+function Layout.minimapDrawsRoom(api, room)
+	if room:IsVisible() then return true end
+	local shadow = room:IsShadow()
+	if shadow and api:GetConfig("ShowShadows") and api:GetTransparency() == 1 then return true end
+	if not api:GetConfig("ShowIcons") then return false end
+	return room:IsIconVisible() or shadow and room.LockedIcons ~= nil and #room.LockedIcons > 0
 end
 
 -- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).
