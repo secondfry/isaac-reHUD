@@ -34,7 +34,7 @@ local function drawTimer(config, screen, hudPad)
 	local text = string.format("%s %02d:%02d:%02d.%02d", paused,
 		t // 108000 % 24, t // 1800 % 60, t // 30 % 60, math.floor(t % 30 * 3.33333))
 	local x = screen.X / 2 - fontTimer:GetStringWidth(paused .. " 00:00:00.00") / 2
-	fontTimer:DrawStringScaled(text, x, 5 + hudPad.Y, 1, 1, KColor(1, 1, 1, config.transparency), 0, false)
+	fontTimer:DrawStringScaled(text, x + config.timerX, 5 + hudPad.Y + config.timerY, 1, 1, KColor(1, 1, 1, config.transparency), 0, false)
 end
 
 -- Slots fill "lines" of `columns` cells: rows under the minimap (position 1) or columns along the bottom (position 2).
@@ -42,10 +42,11 @@ local function slotPosition(config, screen, hudPad, size, slot)
 	local columns = config.columns
 	local line, cell = math.floor(slot / columns), slot % columns
 	local firstCell = size / 2 - size * columns + size * cell
+	local offset = Vector(config.itemsX, config.itemsY)
 	if config.position == 1 then
-		return Vector(screen.X - hudPad.X + firstCell, MAP_PADDING + hudPad.Y + size * line)
+		return Vector(screen.X - hudPad.X + firstCell, MAP_PADDING + hudPad.Y + size * line) + offset
 	end
-	return Vector(TRINKET_PADDING + hudPad.X + size * line, screen.Y - hudPad.Y + firstCell)
+	return Vector(TRINKET_PADDING + hudPad.X + size * line, screen.Y - hudPad.Y + firstCell) + offset
 end
 
 -- Floor name sits just before its first line; the following items shift by `step` to make room.
@@ -60,10 +61,11 @@ local function floorNameLayout(config, size, slot)
 end
 
 local function maxDisplay(config, screen, hudPad, size)
+	-- An offset along the fill direction takes room from (or gives room to) the far end.
 	local fillable = config.position == 1
-		and screen.Y - 2 * hudPad.Y - MAP_PADDING - CARD_PADDING_TOP
-		or screen.X - 2 * hudPad.X - TRINKET_PADDING - CARD_PADDING_LEFT
-	return math.floor(fillable / size * config.columns)
+		and screen.Y - 2 * hudPad.Y - MAP_PADDING - CARD_PADDING_TOP - config.itemsY
+		or screen.X - 2 * hudPad.X - TRINKET_PADDING - CARD_PADDING_LEFT - config.itemsX
+	return math.max(0, math.floor(fillable / size * config.columns))
 end
 
 local function spriteFor(id)

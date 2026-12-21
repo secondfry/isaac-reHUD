@@ -14,4 +14,6 @@ return {
 	showItems = true,
 	showFloor = true,
 	showLeft = false, -- also list the items of players who left the run
+	timerX = 0, timerY = 0, -- pixel offsets from the timer's preset position
+	itemsX = 0, itemsY = 0, -- pixel offsets from the item list's preset position (floor names move with it)
 }
