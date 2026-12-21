@@ -71,15 +71,6 @@ local function room(config, screen, hudPad)
 	return start.X - hudPad.X
 end
 
--- Whether a box stays inside the edge the list grows toward (same margins as room()).
-local function fits(config, screen, hudPad, topLeft, bottomRight)
-	local flow = config.flow
-	if flow == 1 then return bottomRight.Y <= screen.Y - hudPad.Y - CARD_PADDING_TOP end
-	if flow == 2 then return topLeft.Y >= hudPad.Y end
-	if flow == 3 then return bottomRight.X <= screen.X - hudPad.X - CARD_PADDING_LEFT end
-	return topLeft.X >= hudPad.X
-end
-
 local function maxDisplay(config, screen, hudPad, size)
 	return math.max(0, math.floor(room(config, screen, hudPad) / size * config.columns))
 end
@@ -127,8 +118,6 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 	local columns = config.columns
 	local slot, lastFloor, padding = 0, "", Vector(0, 0)
 	local badges = characterCount > 1
-	-- The slot count alone misses partial lines and floor-name padding, so each sprite and label is also checked where it is drawn.
-	local function itemFits(pos) return fits(config, screen, hudPad, pos + ITEM_TOP_LEFT * scale.X, pos + ITEM_BOTTOM_RIGHT * scale.X) end
 
 	for i = #entries, 1, -1 do
 		local entry = entries[i]
@@ -140,20 +129,16 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			local offset, step = floorNameLayout(config, size, slot)
 			local pos = slotPosition(config, screen, hudPad, size, slot) + padding + offset
 			local font = entry.floor:find("[\128-\255]") and fontFloorNameIntl or fontFloorName
-			local width = font:GetStringWidthUTF8(entry.floor) * config.textScale
-			if FLOW_DIRECTION[config.flow].X < 0 then pos = pos - Vector(width, 0) end
-			local itemPos = slotPosition(config, screen, hudPad, size, slot) + padding + step
-			if not (fits(config, screen, hudPad, pos, pos + Vector(width, 0)) and itemFits(itemPos)) then return end
+			if FLOW_DIRECTION[config.flow].X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
 			font:DrawStringScaledUTF8(entry.floor, pos.X, pos.Y, config.textScale, config.textScale, textColor, 0, false)
 			lastFloor = entry.floor
 			padding = padding + step
 		end
 
-		local pos = slotPosition(config, screen, hudPad, size, slot) + padding
-		if slot >= limit or not itemFits(pos) then return end
 		local sprite = spriteFor(entry.id)
 		sprite.Color = color
 		sprite.Scale = scale
+		local pos = slotPosition(config, screen, hudPad, size, slot) + padding
 		sprite:Render(pos)
 		if entry.temporary then drawClock(pos, color, scale) end
 		if badges then
@@ -161,6 +146,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			fontFloorName:DrawStringScaled(tostring(entry.number + 1) .. (entry.letter or ""), corner.X, corner.Y, scale.X, scale.Y, textColor, 0, false)
 		end
 		slot = slot + 1
+		if slot >= limit then return end
 		::continue::
 	end
 end
