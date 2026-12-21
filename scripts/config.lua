@@ -4,7 +4,7 @@ return {
 	spriteScale = 0.5,
 	textScale = 0.5,
 	columns = 4,
-	position = 1, -- preset: 1 under the minimap, 2 along the bottom; the flow decides where the list is drawn
+	position = 1, -- preset: 1 top right (under the minimap), 2 bottom left; 3 Custom, anchored at itemsX/itemsY
 	flow = 1, -- index into layout.FLOWS
 	transparency = 0.5,
 	showPassive = true,
@@ -16,5 +16,5 @@ return {
 	showFloor = true,
 	showLeft = false, -- also list the items of players who left the run
 	timerX = 0, timerY = 0, -- pixel offsets from the timer's preset position
-	itemsX = 0, itemsY = 0, -- pixel offsets from the item list's preset position (floor names move with it)
+	itemsX = 0, itemsY = 0, -- Custom only: where the item list starts, in screen pixels (floor names move with it)
 }

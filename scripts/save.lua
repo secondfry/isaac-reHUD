@@ -6,9 +6,12 @@ local layout = include("scripts.layout")
 local Save = {}
 
 -- Match the MCM entries; other values break layout maths or menu labels.
-local LIMITS = { columns = { 1, 8 }, position = { 1, 2 }, flow = { 1, #layout.FLOWS } }
-for key, axis in pairs(layout.AXIS) do
-	local most = layout.RANGE[axis] * layout.STEP
+local LIMITS = {
+	columns = { 1, 8 }, position = { 1, layout.CUSTOM }, flow = { 1, #layout.FLOWS },
+	itemsX = { 0, layout.ANCHOR_MAX.X }, itemsY = { 0, layout.ANCHOR_MAX.Y },
+}
+for key, axis in pairs(layout.TIMER_AXIS) do
+	local most = layout.TIMER_RANGE[axis] * layout.STEP
 	LIMITS[key] = { -most, most, layout.STEP }
 end
 
@@ -23,8 +26,8 @@ local function mergeConfig(config, saved)
 		end
 		if valid then config[key] = value end
 	end
-	-- Saves before flow, or with a rejected one, keep the look of their position.
-	if saved.flow ~= config.flow then config.flow = layout.PRESET_FLOW[config.position] end
+	-- A preset always grows its own way; only Custom keeps a saved flow.
+	if config.position ~= layout.CUSTOM then config.flow = layout.PRESET_FLOW[config.position] end
 end
 
 function Save.write(mod, config, ids, floors, owners, rows, temporaries)

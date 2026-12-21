@@ -1,5 +1,6 @@
 local Render = {}
 
+local layout = include("scripts.layout")
 local game = Game()
 local itemConfig = Isaac.GetItemConfig()
 local sprites = {} -- by collectible id, built on first draw
@@ -12,11 +13,8 @@ fontFloorName:Load("font/terminus8.fnt")
 local fontFloorNameIntl = Font() -- terminus8 lacks Cyrillic and CJK; lanapixel covers every game language at a similar size
 fontFloorNameIntl:Load("font/cjk/lanapixel.fnt")
 
-local MAP_PADDING = 80
 local CARD_PADDING_LEFT = 120
 local CARD_PADDING_TOP = 30
-local TRINKET_PADDING = 70
-local HUD_OFFSET_MAX = Vector(20, 12) -- how far the vanilla HUD moves inward at HUD offset 1.0
 -- ShopIdle draws the 32x32 item frame with pivot (16, 32) at (0, 8), so it spans (-16, -24) to (16, 8) around the render position.
 local ITEM_BOTTOM_RIGHT = Vector(16, 8)
 local ITEM_TOP_LEFT = Vector(-16, -24)
@@ -40,28 +38,14 @@ end
 -- By flow (layout.FLOWS): the direction each new line goes.
 local FLOW_DIRECTION = { Vector(0, 1), Vector(0, -1), Vector(1, 0), Vector(-1, 0) }
 
--- Where lines may go along the flow axis: under the minimap to the cards (vertical) or from the trinkets to the pills (horizontal).
-local function span(direction, screen, hudPad)
-	if direction.X == 0 then return MAP_PADDING + hudPad.Y, screen.Y - hudPad.Y - CARD_PADDING_TOP end
-	return TRINKET_PADDING + hudPad.X, screen.X - hudPad.X - CARD_PADDING_LEFT
-end
-
--- The flow, not the position preset, places the list so every flow stays on screen: vertical flows hug the right edge, horizontal ones the bottom, and a reversed flow starts at the far end of the same span.
-local function anchor(direction, screen, hudPad, size)
-	local from, to = span(direction, screen, hudPad)
-	local along = direction.X + direction.Y > 0 and from or to - size
-	if direction.X == 0 then return Vector(screen.X - hudPad.X, along) end
-	return Vector(along, screen.Y - hudPad.Y)
-end
-
--- Slots fill "lines" of `columns` cells across the flow, ending at the anchor; each line goes one size further in the flow direction.
+-- Slots fill "lines" of `columns` cells across the flow, ending at the anchor (left of it or above it); each line goes one size further in the flow direction.
 local function slotPosition(config, screen, hudPad, size, slot)
 	local columns = config.columns
 	local line, cell = math.floor(slot / columns), slot % columns
 	local firstCell = size / 2 - size * columns + size * cell
 	local direction = FLOW_DIRECTION[config.flow]
 	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
-	return anchor(direction, screen, hudPad, size) + across + direction * (size * line) + Vector(config.itemsX, config.itemsY)
+	return layout.anchor(config, screen, hudPad) + across + direction * (size * line)
 end
 
 -- Floor name sits just before its first line in the flow; the following items shift by `step` to make room.
@@ -77,12 +61,18 @@ local function floorNameLayout(config, size, slot)
 	return Vector(step.X + direction.X * (2 - size / 2), -size), step
 end
 
--- The span's length; an offset toward the flow's far end takes room, one away from it gives none (those items would start off screen).
+-- Room from the anchor to the screen edge the list grows toward, keeping the card and pill margins at the bottom and right.
+-- shortcut: the top and left edges keep only the HUD offset as margin; add one if a vanilla element turns out to overlap.
+local function room(config, screen, hudPad)
+	local start, flow = layout.anchor(config, screen, hudPad), config.flow
+	if flow == 1 then return screen.Y - hudPad.Y - CARD_PADDING_TOP - start.Y end
+	if flow == 2 then return start.Y - hudPad.Y end
+	if flow == 3 then return screen.X - hudPad.X - CARD_PADDING_LEFT - start.X end
+	return start.X - hudPad.X
+end
+
 local function maxDisplay(config, screen, hudPad, size)
-	local direction = FLOW_DIRECTION[config.flow]
-	local from, to = span(direction, screen, hudPad)
-	local room = to - from - math.max(0, config.itemsX * direction.X + config.itemsY * direction.Y)
-	return math.max(0, math.floor(room / size * config.columns))
+	return math.max(0, math.floor(room(config, screen, hudPad) / size * config.columns))
 end
 
 local function spriteFor(id)
@@ -164,8 +154,7 @@ end
 -- `characterCount`: present players plus stored characters with items; `leftCount`: players who left with items (added only when shown).
 function Render.draw(config, entries, characterCount, leftCount)
 	if config.disable then return end
-	local screen = Vector(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())
-	local hudPad = HUD_OFFSET_MAX * Options.HUDOffset
+	local screen, hudPad = layout.screen(), layout.hudPad()
 	if config.showTimer then drawTimer(config, screen, hudPad) end
 	if config.showItems then drawItems(config, entries, characterCount + (config.showLeft and leftCount or 0), screen, hudPad) end
 end

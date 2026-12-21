@@ -3,7 +3,7 @@ local Mcm = {}
 
 local MOD_NAME = "ReHUD"
 local STEPS = { 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.8, 0.9, 1 } -- size, text size and transparency
-local POSITIONS = { "default", "bottom", "Custom" } -- the item list's presets; the last entry shows while an offset or a non-preset flow is set
+local PRESETS = { "Top right", "Bottom left", "Custom" } -- by config.position
 local TIMER_POSITIONS = { "top", "Custom" }
 local layout = include("scripts.layout")
 
@@ -39,30 +39,39 @@ local function addNumber(setting)
 	menu.AddSetting(MOD_NAME, tab, setting)
 end
 
-local function moved(config, prefix) return config[prefix .. "X"] ~= 0 or config[prefix .. "Y"] ~= 0 end
-
--- Preset row: shows "Custom" (the last entry) while `isCustom`; picking a preset zeroes the element's offsets and calls `apply`; `current` and `apply` are optional for a single preset.
-local function addPreset(config, label, presets, prefix, isCustom, current, apply)
-	addNumber({
-		CurrentSetting = function() return isCustom() and #presets or (current and current() or 1) end,
-		Maximum = #presets,
-		Display = function() return label .. presets[isCustom() and #presets or (current and current() or 1)] end,
-		OnChange = function(index)
-			if index == #presets then return end
-			config[prefix .. "X"], config[prefix .. "Y"] = 0, 0
-			if apply then apply(index) end
-		end,
-	})
-end
+local function timerMoved(config) return config.timerX ~= 0 or config.timerY ~= 0 end
 
 local function addOffset(config, key, label)
-	local range = layout.RANGE[layout.AXIS[key]]
+	local range = layout.TIMER_RANGE[layout.TIMER_AXIS[key]]
 	addNumber({
 		Minimum = -range,
 		CurrentSetting = function() return config[key] // layout.STEP end,
 		Maximum = range,
 		Display = function() return label .. config[key] end,
 		OnChange = function(steps) config[key] = steps * layout.STEP end,
+	})
+end
+
+-- Turns the item list to Custom, keeping it where it is: the live preset anchor becomes the saved pixels.
+local function customize(config)
+	if config.position == layout.CUSTOM then return end
+	local anchor = layout.anchor(config, layout.screen(), layout.hudPad())
+	config.itemsX, config.itemsY = math.floor(anchor.X), math.floor(anchor.Y)
+	config.position = layout.CUSTOM
+end
+
+-- Shows the item list's anchor (live for a preset); changing it moves to Custom.
+local function addAnchor(config, axis, label)
+	local function value() return math.floor(layout.anchor(config, layout.screen(), layout.hudPad())[axis]) end
+	addNumber({
+		Minimum = 0,
+		CurrentSetting = function() return value() // layout.STEP end,
+		Maximum = layout.ANCHOR_MAX[axis] // layout.STEP,
+		Display = function() return label .. value() end,
+		OnChange = function(steps)
+			customize(config)
+			config["items" .. axis] = steps * layout.STEP
+		end,
 	})
 end
 
@@ -89,7 +98,14 @@ function Mcm.register(config)
 
 	tab = "Timer"
 	addBoolean(config, "showTimer", "Show game timer: ")
-	addPreset(config, "Timer position: ", TIMER_POSITIONS, "timer", function() return moved(config, "timer") end)
+	addNumber({
+		CurrentSetting = function() return timerMoved(config) and 2 or 1 end,
+		Maximum = #TIMER_POSITIONS,
+		Display = function() return "Timer position: " .. TIMER_POSITIONS[timerMoved(config) and 2 or 1] end,
+		OnChange = function(index)
+			if index == 1 then config.timerX, config.timerY = 0, 0 end
+		end,
+	})
 	addOffset(config, "timerX", "Timer X: ")
 	addOffset(config, "timerY", "Timer Y: ")
 
@@ -98,22 +114,25 @@ function Mcm.register(config)
 	addBoolean(config, "showItems", "Show items: ")
 	addBoolean(config, "showFloor", "Show floorname: ")
 	addStep(config, "textScale", "Text Size: ")
-	addPreset(config, "Position: ", POSITIONS, "items",
-		function() return moved(config, "items") or config.flow ~= layout.PRESET_FLOW[config.position] end,
-		function() return config.position end,
-		function(position)
+	addNumber({
+		CurrentSetting = function() return config.position end,
+		Maximum = #PRESETS,
+		Display = function() return "Preset: " .. PRESETS[config.position] end,
+		OnChange = function(position)
+			if position == layout.CUSTOM then return customize(config) end
 			config.position = position
 			config.flow = layout.PRESET_FLOW[position]
 			config.columns = position == 1 and 4 or 1
-		end)
+		end,
+	})
 	addNumber({
 		CurrentSetting = function() return config.flow end,
 		Maximum = #layout.FLOWS,
 		Display = function() return "Flow: " .. layout.FLOWS[config.flow] end,
-		OnChange = function(flow) config.flow = flow end,
+		OnChange = function(flow) customize(config); config.flow = flow end,
 	})
-	addOffset(config, "itemsX", "Items X: ")
-	addOffset(config, "itemsY", "Items Y: ")
+	addAnchor(config, "X", "Items X: ")
+	addAnchor(config, "Y", "Items Y: ")
 	addNumber({
 		CurrentSetting = function() return config.columns end,
 		Maximum = 8,
