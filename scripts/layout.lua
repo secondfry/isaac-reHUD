@@ -80,11 +80,12 @@ function Layout.drawnMinimapBox()
 	if not large and mode == 2 and (api.GlobalScaleX or 1) >= 1 then -- bounded: a fixed frame, bars at main.lua:2066-2077
 		right = screenTopRight.X - api:GetConfig("PositionX")
 		left = right - api:GetConfig("MapFrameWidth")
-		bottom = top + positionY - 2 + api:GetConfig("MapFrameHeight")
+		bottom = top + positionY + 2 + api:GetConfig("MapFrameHeight") -- frame, 2 px bar, 2 px shadow
 		flagsY = top + api:GetConfig("MapFrameHeight") + positionY + 8 -- main.lua:2452-2453
 	else
 		if not api:GetConfig("OverrideLost") and Game():GetLevel():GetCurses() & LevelCurse.CURSE_OF_THE_LOST > 0 then return nil end -- unbounded draws only a question mark (main.lua:1909-1911)
 		local roomSize = large and Vector(17, 15) or Vector(8, 7) -- its largeRoomSize / roomSize (main.lua:201, 207)
+		local reach = large and 9 or 5 -- pivot, border and outline below the last cell (measured in game 2026-12-21)
 		-- shortcut: counts every room with display flags, as MinimapAPI's own map extent does (main.lua:1538), so with its shadows or icons off the list may sit lower than needed, never overlapping (user-accepted); mirror its per-pass rules if that bites.
 		for _, room in ipairs(level) do
 			if room.RenderOffset and room:GetDisplayFlags() > 0 then
@@ -92,7 +93,7 @@ function Layout.drawnMinimapBox()
 				local x, farX = room.RenderOffset.X, room.RenderOffset.X + (api.GlobalScaleX or 1) * grid.X * roomSize.X -- mirrored rooms extend left (sprite X scale, main.lua:1961, 2473)
 				left = math.min(left or math.huge, x, farX)
 				right = math.max(right or -math.huge, x, farX)
-				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
+				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y + reach)
 				flagsY = math.max(flagsY or 0, room.RenderOffset.Y + positionY + grid.X * roomSize.Y + roomSize.Y / 2 + 2) -- its flags row takes the room's width for its height (main.lua:2475-2477, 2485-2486)
 			end
 		end

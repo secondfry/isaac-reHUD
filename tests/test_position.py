@@ -127,7 +127,7 @@ config.minimapOffset = False; off = draw()
 assert anchorRows() == ('Items X: 480', 'Items Y: 80'); ok('MinimapAPI, option off: anchor unchanged')
 config.minimapOffset = True
 Layout = lua.execute('return include("scripts.layout")'); E = Layout.extentAbove(config)  # the list's reach above its anchor: sprite top or floor name
-for mode, large, bottom in ((1, False, 114), (3, True, 130), (2, False, 90)):  # small unbound: room at 100 two cells of 7; large: two of 15; bounded: PositionY 2 - 2 + frame 90
+for mode, large, bottom in ((1, False, 119), (3, True, 139), (2, False, 94)):  # small unbound: room at 100 two cells of 7, reach 5; large: two of 15, reach 9; bounded: PositionY 2 + frame 90 + 2
     g.mapi.mode, g.mapi.large = mode, large
     assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4 + E)), (mode, anchorRows())
     assert draw()[1:] == [(k, x, y + bottom + 4 + E - 80) for k, x, y in off[1:]], mode
@@ -139,19 +139,19 @@ for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True))
     assert (anchorRows()[1] != 'Items Y: 80') == moved, (hide, boss); ok('MinimapAPI HideInCombat %d, %s fight: %s' % (hide, 'boss' if boss else 'normal', 'map drawn, list moved' if moved else 'map hidden, anchor unchanged'))
 g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
 g.mapi.hideInvalid = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI HideInInvalidRoom, no current room: map hidden, anchor unchanged')
-g.mapi.current = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI HideInInvalidRoom, in a known room: map drawn, list moved'); g.mapi.hideInvalid, g.mapi.current = False, None
+g.mapi.current = True; assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI HideInInvalidRoom, in a known room: map drawn, list moved'); g.mapi.hideInvalid, g.mapi.current = False, None
 g.mapi.hud = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, HUD hidden: map hidden, anchor unchanged')
-lua.execute('ModConfigMenu = { IsVisible = true }'); assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, HUD hidden by the open settings menu: the anchor in play is kept')
-row('Flow: ').OnChange(2); assert (config.position, config.itemsY) == (3, int(118 + E)), config.itemsY; ok('MinimapAPI, settings menu open: Custom saves the anchor in play')
+lua.execute('ModConfigMenu = { IsVisible = true }'); assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI, HUD hidden by the open settings menu: the anchor in play is kept')
+row('Flow: ').OnChange(2); assert (config.position, config.itemsY) == (3, int(123 + E)), config.itemsY; ok('MinimapAPI, settings menu open: Custom saves the anchor in play')
 row('Items preset: ').OnChange(1); lua.execute('ModConfigMenu = nil'); g.mapi.hud = True
-g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, a room with display flags but not visible below the visible ones: list below it'); g.mapi.shadow = False
+g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (512 + 4 + E); ok('MinimapAPI, a room with display flags but not visible below the visible ones: list below it'); g.mapi.shadow = False
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
 g.mapi.lost = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, Curse of the Lost: unbounded map, anchor unchanged'); g.mapi.lost = False
-g.mapi.lost, g.mapi.mode = True, 2; assert anchorRows()[1] == 'Items Y: %d' % (94 + E); ok('MinimapAPI, Curse of the Lost: bounded frame still drawn, list below it')
+g.mapi.lost, g.mapi.mode = True, 2; assert anchorRows()[1] == 'Items Y: %d' % (98 + E); ok('MinimapAPI, Curse of the Lost: bounded frame still drawn, list below it')
 g.mapi.flags, g.mapi.flagShown = 2, True; assert anchorRows()[1] == 'Items Y: %d' % (112 + E); ok('MinimapAPI, Curse of the Lost: bounded bottom flags still drawn, list below them')
 g.mapi.lost, g.mapi.mode, g.mapi.flags, g.mapi.flagShown = False, 1, 0, False
-g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, bottom flags but none shown: below the map')
+g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI, bottom flags but none shown: below the map')
 g.mapi.flagShown = True
 for mode, y in ((1, 100 + 1 * 7 + 2 + 7 / 2 + 2 + 8 + 4), (2, 0 + 90 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its grid width 1 (not height 2) times 7 as main.lua:2475-2477 does, PositionY 2, half a cell + 2, flag height 8; bounded: frame 90, PositionY 2, +8 then flag height 8
     g.mapi.mode = mode; assert anchorRows()[1] == 'Items Y: %d' % (y + E), (mode, anchorRows()); ok('MinimapAPI mode %d, bottom flags shown: list starts below them' % mode)
@@ -161,19 +161,19 @@ for large, cell in ((False, 7), (True, 15)):  # 2x1 room at 100 is lowest: Minim
 g.mapi.large, g.mapi.wide = False, False
 g.mapi.flags, g.mapi.flagShown = 0, False
 # Held map key (IsLarge in a small mode) moves the list below the large map, like a tapped-on DisplayMode 3 (user decision: just move the list).
-g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')
+g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (143 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')
 g.mapi.large = False
 # The list moves only when its box at the vanilla anchor overlaps the map.
 g.mapi.x = 485; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, narrow map right of the list: anchor unchanged')
-g.MinimapAPI.GlobalScaleX = -1; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, Mirror dimension: rooms drawn leftward overlap the list, list moves'); g.MinimapAPI.GlobalScaleX = 1; g.mapi.x = None
+g.MinimapAPI.GlobalScaleX = -1; assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI, Mirror dimension: rooms drawn leftward overlap the list, list moves'); g.MinimapAPI.GlobalScaleX = 1; g.mapi.x = None
 g.mapi.shift = -100; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, short map above the list: anchor unchanged'); g.mapi.shift = 0
-# The topmost drawn pixel (sprite top or floor name top) sits MAP_GAP below the stub map (bottom 114) at either sprite scale.
+# The topmost drawn pixel (sprite top or floor name top) sits MAP_GAP below the stub map (bottom 119) at either sprite scale.
 g.mapi.mode, g.mapi.large = 1, False
 scale0 = config.spriteScale
 for scale in (0.5, 1):
     config.spriteScale = scale
     top = min(y - 24 * scale if kind == 'item' else y for kind, x, y in draw() if kind in ('item', 'floor'))
-    assert top >= 114 + 4 and top < 114 + 5, (scale, top); ok('MinimapAPI, sprite scale %g: list top, floor name included, MAP_GAP below the map' % scale)
+    assert top >= 119 + 4 and top < 119 + 5, (scale, top); ok('MinimapAPI, sprite scale %g: list top, floor name included, MAP_GAP below the map' % scale)
 config.spriteScale = scale0
 g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI hidden: anchor unchanged')
 g.mapi.mode = 1
