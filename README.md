@@ -13,7 +13,7 @@ Adds a more customizable smaller version of the "Extra HUD", which displays the 
 - **One icon per copy**: an item held twice (picked up twice, owned plus a character's innate copy like Cain's Lucky Foot, owned plus a Lemegeton wisp) shows twice. Each wisp, Zodiac or 3 Dollar Bill copy gets its own clock; when a copy goes, the oldest icon of that kind leaves.
 - **Timer** shows hundredths of a second.
 - **Move the timer and the item list** anywhere on screen; the list can grow in any direction.
-- **Works with [Minimap API](https://steamcommunity.com/sharedfiles/filedetails/?id=1978904635)**: the item list starts below its map.
+- **Works with [Minimap API](https://steamcommunity.com/sharedfiles/filedetails/?id=1978904635)**: with the Top right preset, the item list moves below its map when the map would cover it (**Offset position by Minimap API bounds** on the Items tab).
 - **Co-op and Jacob and Esau**: lists every character's items, grouped by player within each floor and marked with a character number when there is more than one; Jacob and Esau share one number as 1a and 1b, and so do Tainted Lazarus and Dead Tainted Lazarus. Items of players who leave stay hidden unless **Show items of players who left** is on.
 
 ## Features of original

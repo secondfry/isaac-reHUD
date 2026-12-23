@@ -138,7 +138,8 @@ function Mcm.register(config)
 	})
 	addAnchor(config, "X", "Items X: ")
 	addAnchor(config, "Y", "Items Y: ")
-	addBoolean(config, "minimapOffset", "Offset position by Minimap API bounds: ", false, nil,
+	addBoolean(config, "minimapOffset", "Offset position by Minimap API bounds: ", false,
+		"Top right only: moves the item list below Minimap API's map when it would cover it.",
 		function() return config.position == layout.CUSTOM and "Custom" or nil end)
 	addNumber({
 		CurrentSetting = function() return config.columns end,

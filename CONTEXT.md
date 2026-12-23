@@ -63,7 +63,7 @@ One row (vertical flows) or column (horizontal flows) of the item list, as many 
 _Avoid_: row (unless the flow is vertical), slot
 
 **Preset**:
-A named placement worked out live from the screen size and the HUD Offset option: Top right (under the minimap, top to bottom) and Bottom left (along the bottom, left to right) for the item list, top for the timer. Changing X, Y or Flow by hand turns it to Custom, which keeps fixed pixels.
+A named placement worked out live from the screen size, the HUD Offset option and, for Top right, Minimap API's map when it overlaps the item list: Top right (under the minimap, top to bottom) and Bottom left (along the bottom, left to right) for the item list, top for the timer. Changing X, Y or Flow by hand turns it to Custom, which keeps fixed pixels.
 _Avoid_: position, layout, default/bottom (the names before 2.10)
 
 **Timer offset**:
