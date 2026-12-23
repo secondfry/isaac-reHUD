@@ -132,6 +132,8 @@ for mode, large, bottom in ((1, False, 119), (3, True, 139), (2, False, 94)):  #
     assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4 + E)), (mode, anchorRows())
     assert draw()[1:] == [(k, x, y + bottom + 4 + E - 80) for k, x, y in off[1:]], mode
     ok('MinimapAPI mode %d%s: list starts below its map, X/Y show it' % (mode, ' (large)' if large else ''))
+levelReads = lua.execute('local get, n = MinimapAPI.GetLevel, 0; MinimapAPI.GetLevel = function(s) n = n + 1; return get(s) end; return function() return n end')
+reads = levelReads(); draw(); assert levelReads() - reads == 1, levelReads() - reads; ok('MinimapAPI: one draw reads its map once')
 # Minimap API edge cases: no level, Curse of the Lost, level flags below the map.
 g.mapi.mode, g.mapi.large = 1, False
 for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True)):  # HideInCombat 3: any fight; 2: boss fights only (main.lua:2290-2298)

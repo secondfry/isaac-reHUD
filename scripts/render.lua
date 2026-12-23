@@ -36,27 +36,27 @@ end
 
 
 -- Slots fill "lines" of `columns` cells across the flow, ending at the anchor (left of it or above it); each line goes one size further in the flow direction.
-local function slotPosition(config, screen, hudPad, size, slot)
+local function slotPosition(config, anchor, size, slot)
 	local columns = config.columns
 	local line, cell = math.floor(slot / columns), slot % columns
 	local firstCell = size / 2 - size * columns + size * cell
 	local direction = layout.FLOWS[config.flow].direction
 	local across = direction.X == 0 and Vector(firstCell, 0) or Vector(0, firstCell)
-	return layout.anchor(config, screen, hudPad) + across + direction * (size * line)
+	return anchor + across + direction * (size * line)
 end
 
 -- Room from the anchor to the screen edge the list grows toward, keeping the card and pill margins at the bottom and right.
 -- shortcut: the top and left edges keep only the HUD offset as margin; add one if a vanilla element turns out to overlap.
-local function room(config, screen, hudPad)
-	local start, flow = layout.anchor(config, screen, hudPad), config.flow
-	if flow == 1 then return screen.Y - hudPad.Y - CARD_PADDING_TOP - start.Y end
-	if flow == 2 then return start.Y - hudPad.Y end
-	if flow == 3 then return screen.X - hudPad.X - CARD_PADDING_LEFT - start.X end
-	return start.X - hudPad.X
+local function room(config, anchor, screen, hudPad)
+	local flow = config.flow
+	if flow == 1 then return screen.Y - hudPad.Y - CARD_PADDING_TOP - anchor.Y end
+	if flow == 2 then return anchor.Y - hudPad.Y end
+	if flow == 3 then return screen.X - hudPad.X - CARD_PADDING_LEFT - anchor.X end
+	return anchor.X - hudPad.X
 end
 
-local function maxDisplay(config, screen, hudPad, size)
-	return math.max(0, math.floor(room(config, screen, hudPad) / size * config.columns))
+local function maxDisplay(config, anchor, screen, hudPad, size)
+	return math.max(0, math.floor(room(config, anchor, screen, hudPad) / size * config.columns))
 end
 
 local function spriteFor(id)
@@ -95,7 +95,8 @@ end
 -- Newest item first, badged with the character number and twin letter (1a) once a second character is known (a solo run looks as before).
 local function drawItems(config, entries, characterCount, screen, hudPad)
 	local size = layout.cellSize(config)
-	local limit = maxDisplay(config, screen, hudPad, size)
+	local anchor = layout.anchor(config, screen, hudPad) -- once per draw: it scans Minimap API's whole map
+	local limit = maxDisplay(config, anchor, screen, hudPad, size)
 	local color = Color(1, 1, 1, config.transparency)
 	local textColor = KColor(1, 1, 1, config.transparency)
 	local scale = Vector(config.spriteScale, config.spriteScale)
@@ -111,7 +112,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 			slot = math.ceil(slot / columns) * columns
 			if slot >= limit then return end
 			local offset, step = layout.floorNameLayout(config, size, slot)
-			local pos = slotPosition(config, screen, hudPad, size, slot) + padding + offset
+			local pos = slotPosition(config, anchor, size, slot) + padding + offset
 			local font = entry.floor:find("[\128-\255]") and fontFloorNameIntl or fontFloorName
 			if layout.FLOWS[config.flow].direction.X < 0 then pos = pos - Vector(font:GetStringWidthUTF8(entry.floor) * config.textScale, 0) end
 			font:DrawStringScaledUTF8(entry.floor, pos.X, pos.Y, config.textScale, config.textScale, textColor, 0, false)
@@ -123,7 +124,7 @@ local function drawItems(config, entries, characterCount, screen, hudPad)
 		local sprite = spriteFor(entry.id)
 		sprite.Color = color
 		sprite.Scale = scale
-		local pos = slotPosition(config, screen, hudPad, size, slot) + padding
+		local pos = slotPosition(config, anchor, size, slot) + padding
 		sprite:Render(pos)
 		if entry.temporary then drawClock(pos, color, scale) end
 		if badges then
