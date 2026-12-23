@@ -101,33 +101,28 @@ x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X 
 
 # MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
 lua.execute(r'''
-mapi = { mode = 1, large = false, hud = true }
-local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), TargetRenderOffset = Vector(0, 0), Shape = h, GetDisplayFlags = function() return (seen or y == 500 and mapi.shadow) and 5 or 0 end } end
+mapi = { mode = 1, large = false, hud = true, level = true, lost = false, flags = 0, flagShown = false, frame = 10, bossID = 0, stage = 1 }
+local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), Shape = h, GetDisplayFlags = function() return seen and 5 or y == 500 and mapi.shadow and 6 or 0 end } end
 MinimapAPI = { GlobalScaleX = 1,
-  GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
-  IsLarge = function() return mapi.large end, IsHUDVisible = function() return mapi.hud end, GetTransparency = function() return 1 end,
+  GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90, Disable = mapi.disable, HideInCombat = mapi.hide, HideInInvalidRoom = mapi.hideInvalid, DisplayLevelFlags = mapi.flags, OverrideLost = false })[k] end,
+  IsLarge = function() return mapi.large end, IsHUDVisible = function() return mapi.hud end,
   GetScreenTopRight = function() return Vector(480, 0) end,
-  GetLevel = function() return { room(10, 1, true), room(100, mapi.wide and 3 or 2, true), room(500, 1, false) } end,
+  GetLevel = function() return mapi.level and { room(10, 1, true), room(100, mapi.wide and 3 or 2, true), room(500, 1, false) } or nil end,
+  GetCurrentRoom = function() return mapi.current end,
+  MapFlags = { { condition = function() return mapi.flagShown end } },
   GetRoomShapeGridSize = function(_, s) return s == 3 and Vector(2, 1) or Vector(1, s) end }
-''')
-lua.execute(r'''
 LevelCurse = LevelCurse or { CURSE_OF_THE_LOST = 1 << 7 }
-local getLevel, getConfig = MinimapAPI.GetLevel, MinimapAPI.GetConfig
-mapi.level, mapi.lost, mapi.flags, mapi.flagShown = true, false, 0, false
-MinimapAPI.GetLevel = function(s) if mapi.level then return getLevel(s) end end
-MinimapAPI.GetConfig = function(s, k) if k == 'HideInCombat' then return mapi.hide end if k == 'HideInInvalidRoom' then return mapi.hideInvalid end if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
-MinimapAPI.GetCurrentRoom = function() return mapi.current end
-MinimapAPI.MapFlags = { { condition = function() return mapi.flagShown end } }
-local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; t.GetLevel = function() return l end
-  t.GetRoom = function() return { GetType = function() return mapi.boss and RoomType.ROOM_BOSS or 1 end, IsClear = function() return not mapi.combat end, GetFrameCount = function() return 10 end, GetBossID = function() return 0 end } end; return t end
 RoomType = RoomType or { ROOM_BOSS = 5, ROOM_DUNGEON = 16 }
+LevelStage = LevelStage or { STAGE8 = 13 }
+local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; l.GetAbsoluteStage = function() return mapi.stage end; t.GetLevel = function() return l end
+  t.GetRoom = function() return { GetType = function() return mapi.roomType or mapi.boss and RoomType.ROOM_BOSS or 1 end, IsClear = function() return not mapi.combat end, GetFrameCount = function() return mapi.frame end, GetBossID = function() return mapi.bossID end } end; return t end
 ''')
 row('Items preset: ').OnChange(1); config.showFloor = True
 config.minimapOffset = False; off = draw()
 assert anchorRows() == ('Items X: 480', 'Items Y: 80'); ok('MinimapAPI, option off: anchor unchanged')
 config.minimapOffset = True
 Layout = lua.execute('return include("scripts.layout")'); E = Layout.extentAbove(config)  # the list's reach above its anchor: sprite top or floor name
-for mode, large, bottom in ((1, False, 119), (3, True, 139), (2, False, 94)):  # small unbound: room at 100 two cells of 7, reach 5; large: two of 15, reach 9; bounded: PositionY 2 + frame 90 + 2
+for mode, large, bottom in ((1, False, 119), (3, True, 139), (1, True, 139), (2, False, 94)):  # small unbound: room at 100 two cells of 7, reach 5; large: two of 15, reach 9; bounded: PositionY 2 + frame 90 + 2; mode 1 and large: a held map key, followed like a tap (user decision: just move the list)
     g.mapi.mode, g.mapi.large = mode, large
     assert anchorRows() == ('Items X: 480', 'Items Y: %d' % (bottom + 4 + E)), (mode, anchorRows())
     assert draw()[1:] == [(k, x, y + bottom + 4 + E - 80) for k, x, y in off[1:]], mode
@@ -140,6 +135,12 @@ for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True))
     g.mapi.hide, g.mapi.boss, g.mapi.combat = hide, boss, True
     assert (anchorRows()[1] != 'Items Y: 80') == moved, (hide, boss); ok('MinimapAPI HideInCombat %d, %s fight: %s' % (hide, 'boss' if boss else 'normal', 'map drawn, list moved' if moved else 'map hidden, anchor unchanged'))
 g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
+g.MinimapAPI.isRepentance = True
+for name, state in {'Disable': {'disable': True}, 'boss intro': {'boss': True, 'combat': True, 'frame': 0}, 'Mega Satan': {'boss': True, 'bossID': 55}, 'Beast': {'roomType': 16, 'stage': 13}}.items():
+    before = {k: g.mapi[k] for k in state}
+    for k, v in state.items(): g.mapi[k] = v
+    assert anchorRows()[1] == 'Items Y: 80', name; ok('MinimapAPI, %s: map hidden, anchor unchanged' % name)
+    for k, v in before.items(): g.mapi[k] = v
 g.mapi.hideInvalid = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI HideInInvalidRoom, no current room: map hidden, anchor unchanged')
 g.mapi.current = True; assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI HideInInvalidRoom, in a known room: map drawn, list moved'); g.mapi.hideInvalid, g.mapi.current = False, None
 g.mapi.hud = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, HUD hidden: map hidden, anchor unchanged')
@@ -162,9 +163,6 @@ for large, cell in ((False, 7), (True, 15)):  # 2x1 room at 100 is lowest: Minim
     g.mapi.large = large; assert anchorRows()[1] == 'Items Y: %d' % (100 + 2 * cell + 2 + cell / 2 + 2 + 8 + 4 + E), (large, anchorRows()); ok('MinimapAPI%s, 2x1 room lowest, bottom flags shown: list starts below them' % (' large' if large else ''))
 g.mapi.large, g.mapi.wide = False, False
 g.mapi.flags, g.mapi.flagShown = 0, False
-# Held map key (IsLarge in a small mode) moves the list below the large map, like a tapped-on DisplayMode 3 (user decision: just move the list).
-g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (143 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')
-g.mapi.large = False
 # The list moves only when its box at the vanilla anchor overlaps the map.
 g.mapi.x = 485; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, narrow map right of the list: anchor unchanged')
 g.MinimapAPI.GlobalScaleX = -1; assert anchorRows()[1] == 'Items Y: %d' % (123 + E); ok('MinimapAPI, Mirror dimension: rooms drawn leftward overlap the list, list moves'); g.MinimapAPI.GlobalScaleX = 1; g.mapi.x = None
@@ -173,10 +171,11 @@ g.mapi.shift = -100; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, sh
 g.mapi.mode, g.mapi.large = 1, False
 scale0 = config.spriteScale
 for scale in (0.5, 1):
-    config.spriteScale = scale
-    top = min(y - 24 * scale if kind == 'item' else y for kind, x, y in draw() if kind in ('item', 'floor'))
-    assert top >= 119 + 4 and top < 119 + 5, (scale, top); ok('MinimapAPI, sprite scale %g: list top, floor name included, MAP_GAP below the map' % scale)
-config.spriteScale = scale0
+    for showFloor in (True, False):
+        config.spriteScale, config.showFloor = scale, showFloor
+        top = min(y - 24 * scale if kind == 'item' else y for kind, x, y in draw() if kind in ('item', 'floor'))
+        assert top >= 119 + 4 and top < 119 + 5, (scale, showFloor, top); ok('MinimapAPI, sprite scale %g, floor names %s: list top MAP_GAP below the map' % (scale, 'on' if showFloor else 'off'))
+config.spriteScale, config.showFloor = scale0, True
 g.mapi.mode, g.mapi.large = 4, False; assert draw() == off and anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI hidden: anchor unchanged')
 g.mapi.mode = 1
 row('Items preset: ').OnChange(2); assert draw() == draw(Before); ok('MinimapAPI, Bottom left: drawn as 5e74163')
