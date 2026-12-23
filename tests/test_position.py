@@ -107,15 +107,16 @@ MinimapAPI = { GlobalScaleX = 1,
   GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
   IsLarge = function() return mapi.large end, IsHUDVisible = function() return true end, GetTransparency = function() return 1 end,
   GetScreenTopRight = function() return Vector(480, 0) end,
-  GetLevel = function() return { room(10, 1, true), room(100, 2, true), room(500, 1, false) } end,
-  GetRoomShapeGridSize = function(_, s) return Vector(1, s) end }
+  GetLevel = function() return { room(10, 1, true), room(100, mapi.wide and 3 or 2, true), room(500, 1, false) } end,
+  GetRoomShapeGridSize = function(_, s) return s == 3 and Vector(2, 1) or Vector(1, s) end }
 ''')
 lua.execute(r'''
 LevelCurse = LevelCurse or { CURSE_OF_THE_LOST = 1 << 7 }
 local getLevel, getConfig = MinimapAPI.GetLevel, MinimapAPI.GetConfig
 mapi.level, mapi.lost, mapi.flags, mapi.flagShown = true, false, 0, false
 MinimapAPI.GetLevel = function(s) if mapi.level then return getLevel(s) end end
-MinimapAPI.GetConfig = function(s, k) if k == 'HideInCombat' then return mapi.hide end if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
+MinimapAPI.GetConfig = function(s, k) if k == 'HideInCombat' then return mapi.hide end if k == 'HideInInvalidRoom' then return mapi.hideInvalid end if k == 'DisplayLevelFlags' then return mapi.flags end if k == 'OverrideLost' then return false end return getConfig(s, k) end
+MinimapAPI.GetCurrentRoom = function() return mapi.current end
 MinimapAPI.MapFlags = { { condition = function() return mapi.flagShown end } }
 local gm = Game; Game = function() local t = gm(); local l = t.GetLevel(); l.GetCurses = function() return mapi.lost and LevelCurse.CURSE_OF_THE_LOST or 0 end; t.GetLevel = function() return l end
   t.GetRoom = function() return { GetType = function() return mapi.boss and RoomType.ROOM_BOSS or 1 end, IsClear = function() return not mapi.combat end, GetFrameCount = function() return 10 end, GetBossID = function() return 0 end } end; return t end
@@ -137,6 +138,8 @@ for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True))
     g.mapi.hide, g.mapi.boss, g.mapi.combat = hide, boss, True
     assert (anchorRows()[1] != 'Items Y: 80') == moved, (hide, boss); ok('MinimapAPI HideInCombat %d, %s fight: %s' % (hide, 'boss' if boss else 'normal', 'map drawn, list moved' if moved else 'map hidden, anchor unchanged'))
 g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
+g.mapi.hideInvalid = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI HideInInvalidRoom, no current room: map hidden, anchor unchanged')
+g.mapi.current = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI HideInInvalidRoom, in a known room: map drawn, list moved'); g.mapi.hideInvalid, g.mapi.current = False, None
 g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, a room with display flags but not visible below the visible ones: list below it'); g.mapi.shadow = False
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
@@ -146,8 +149,12 @@ g.mapi.flags, g.mapi.flagShown = 2, True; assert anchorRows()[1] == 'Items Y: %d
 g.mapi.lost, g.mapi.mode, g.mapi.flags, g.mapi.flagShown = False, 1, 0, False
 g.mapi.flags = 2; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, bottom flags but none shown: below the map')
 g.mapi.flagShown = True
-for mode, y in ((1, 114 + 2 + 7 / 2 + 2 + 8 + 4), (2, 0 + 90 + 2 + 8 + 8 + 4)):  # unbound: bottom 114 of the rooms, PositionY 2; bounded: frame 90, PositionY 2, +8 then flag height 8
+for mode, y in ((1, 100 + 1 * 7 + 2 + 7 / 2 + 2 + 8 + 4), (2, 0 + 90 + 2 + 8 + 8 + 4)):  # unbound: room at 100, its grid width 1 (not height 2) times 7 as main.lua:2475-2477 does, PositionY 2, half a cell + 2, flag height 8; bounded: frame 90, PositionY 2, +8 then flag height 8
     g.mapi.mode = mode; assert anchorRows()[1] == 'Items Y: %d' % (y + E), (mode, anchorRows()); ok('MinimapAPI mode %d, bottom flags shown: list starts below them' % mode)
+g.mapi.mode, g.mapi.wide = 1, True
+for large, cell in ((False, 7), (True, 15)):  # 2x1 room at 100 is lowest: Minimap API puts the flags two cells down, one below the room itself
+    g.mapi.large = large; assert anchorRows()[1] == 'Items Y: %d' % (100 + 2 * cell + 2 + cell / 2 + 2 + 8 + 4 + E), (large, anchorRows()); ok('MinimapAPI%s, 2x1 room lowest, bottom flags shown: list starts below them' % (' large' if large else ''))
+g.mapi.large, g.mapi.wide = False, False
 g.mapi.flags, g.mapi.flagShown = 0, False
 # Held map key (IsLarge in a small mode) moves the list below the large map, like a tapped-on DisplayMode 3 (user decision: just move the list).
 g.mapi.mode, g.mapi.large = 1, True; assert anchorRows()[1] == 'Items Y: %d' % (134 + E); ok('MinimapAPI, map key held: list moves below the large map, like a tap')

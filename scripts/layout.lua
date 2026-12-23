@@ -93,15 +93,15 @@ function Layout.drawnMinimapBox()
 				left = math.min(left or math.huge, x, farX)
 				right = math.max(right or -math.huge, x, farX)
 				bottom = math.max(bottom or 0, room.RenderOffset.Y + grid.Y * roomSize.Y)
+				flagsY = math.max(flagsY or 0, room.RenderOffset.Y + positionY + grid.X * roomSize.Y + roomSize.Y / 2 + 2) -- its flags row takes the room's width for its height (main.lua:2475-2477, 2485-2486)
 			end
 		end
-		if bottom then flagsY = bottom + positionY + roomSize.Y / 2 + 2 end -- under the same rooms (main.lua:2485-2486)
 	end
 	if bottom and api:GetConfig("DisplayLevelFlags") == 2 and Layout.anyLevelFlag(api) then bottom = math.max(bottom, flagsY + Layout.FLAG_HEIGHT) end
 	return left, right, bottom
 end
 
--- Whether MinimapAPI's render callback returns before drawing anything this frame (main.lua:2262-2315).
+-- Whether MinimapAPI's render callback returns before drawing anything this frame (main.lua:2262-2354).
 -- shortcut: its "animation files failed to load" return reads a local we cannot see; that frame keeps the list moved.
 function Layout.minimapSkipped(api)
 	if api:GetConfig("Disable") or api.Disable then return true end
@@ -113,7 +113,8 @@ function Layout.minimapSkipped(api)
 	local hideInCombat = api:GetConfig("HideInCombat")
 	if not clear and (hideInCombat == 3 or hideInCombat == 2 and boss) then return true end
 	if api.UsingPostHUDRender and StageAPI.TransitionAnimationData.State == 2 then return true end -- StageAPI transition
-	return not (api:IsHUDVisible() or api.ForceMapRender)
+	if not (api:IsHUDVisible() or api.ForceMapRender) then return true end
+	return api:GetConfig("HideInInvalidRoom") and api.GetCurrentRoom and not api:GetCurrentRoom() -- off the map (main.lua:2352-2354)
 end
 
 -- Whether MinimapAPI draws any level flag now (main.lua:1852-1853).
