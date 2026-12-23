@@ -113,7 +113,8 @@ function Layout.minimapSkipped(api)
 	local hideInCombat = api:GetConfig("HideInCombat")
 	if not clear and (hideInCombat == 3 or hideInCombat == 2 and boss) then return true end
 	if api.UsingPostHUDRender and StageAPI.TransitionAnimationData.State == 2 then return true end -- StageAPI transition
-	if not (api:IsHUDVisible() or api.ForceMapRender) then return true end
+	-- An open settings menu hides the HUD; the list stays where it is in play, so Items X / Items Y and Custom keep that spot.
+	if not (api:IsHUDVisible() or api.ForceMapRender or ModConfigMenu and ModConfigMenu.IsVisible) then return true end
 	return api:GetConfig("HideInInvalidRoom") and api.GetCurrentRoom and not api:GetCurrentRoom() -- off the map (main.lua:2352-2354)
 end
 

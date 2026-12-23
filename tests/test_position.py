@@ -101,11 +101,11 @@ x = row('Items X: '); assert x.NoLoopFromMaxMin and x.Minimum == 0; ok('Items X 
 
 # MinimapAPI: Top right starts MAP_GAP (4) below the map it draws; option off, hidden map, other presets unchanged.
 lua.execute(r'''
-mapi = { mode = 1, large = false }
+mapi = { mode = 1, large = false, hud = true }
 local room = function(y, h, seen) return { RenderOffset = Vector(mapi.x or 440, y + (mapi.shift or 0)), TargetRenderOffset = Vector(0, 0), Shape = h, GetDisplayFlags = function() return (seen or y == 500 and mapi.shadow) and 5 or 0 end } end
 MinimapAPI = { GlobalScaleX = 1,
   GetConfig = function(_, k) return ({ DisplayMode = mapi.mode, PositionX = 4, PositionY = 2, MapFrameWidth = 60, MapFrameHeight = 90 })[k] end,
-  IsLarge = function() return mapi.large end, IsHUDVisible = function() return true end, GetTransparency = function() return 1 end,
+  IsLarge = function() return mapi.large end, IsHUDVisible = function() return mapi.hud end, GetTransparency = function() return 1 end,
   GetScreenTopRight = function() return Vector(480, 0) end,
   GetLevel = function() return { room(10, 1, true), room(100, mapi.wide and 3 or 2, true), room(500, 1, false) } end,
   GetRoomShapeGridSize = function(_, s) return s == 3 and Vector(2, 1) or Vector(1, s) end }
@@ -140,6 +140,10 @@ for hide, boss, moved in ((3, False, False), (2, True, False), (2, False, True))
 g.mapi.hide, g.mapi.boss, g.mapi.combat = None, False, False
 g.mapi.hideInvalid = True; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI HideInInvalidRoom, no current room: map hidden, anchor unchanged')
 g.mapi.current = True; assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI HideInInvalidRoom, in a known room: map drawn, list moved'); g.mapi.hideInvalid, g.mapi.current = False, None
+g.mapi.hud = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, HUD hidden: map hidden, anchor unchanged')
+lua.execute('ModConfigMenu = { IsVisible = true }'); assert anchorRows()[1] == 'Items Y: %d' % (118 + E); ok('MinimapAPI, HUD hidden by the open settings menu: the anchor in play is kept')
+row('Flow: ').OnChange(2); assert (config.position, config.itemsY) == (3, int(118 + E)), config.itemsY; ok('MinimapAPI, settings menu open: Custom saves the anchor in play')
+row('Items preset: ').OnChange(1); lua.execute('ModConfigMenu = nil'); g.mapi.hud = True
 g.mapi.shadow = True; assert anchorRows()[1] == 'Items Y: %d' % (507 + 4 + E); ok('MinimapAPI, a room with display flags but not visible below the visible ones: list below it'); g.mapi.shadow = False
 g.mapi.mode, g.mapi.large = 1, False
 g.mapi.level = False; assert anchorRows()[1] == 'Items Y: 80'; ok('MinimapAPI, no level yet: anchor unchanged'); g.mapi.level = True
